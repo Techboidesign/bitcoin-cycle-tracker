@@ -1,14 +1,18 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bitcoin cycle tracker</title>
-<meta name="claude:search" content="A Bitcoin market dashboard with price history, halving cycles, falls from each record high, a one-year forecast range, a table of what is pushing the price, S&amp;P 500 cycles, trades by members of Congress, astrology calls, and calculators for a purchase today and a buying ladder. White panels on stone with brick red accents.">
+<meta name="claude:search" content="A Bitcoin market dashboard with price history, halving cycles, falls from each record high, a one-year forecast range, a table of what is pushing the price, S&amp;P 500 cycles, trades by members of Congress, astrology calls, and calculators for a purchase today and a buying ladder. Five color themes: red, dark blue, black, gray and yellow.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css"></head><body>
-<header><div class="w top"><b>Bitcoin cycle tracker</b><span id="status" role="status">Loading</span></div></header>
+<link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.color=localStorage.getItem("color")||"red"}catch{}</script></head><body>
+<header><div class="w top"><div class="brand"><b>Bitcoin cycle tracker</b><small>Project by <a href="https://techboi.design">Techboi.design</a></small></div><div class="tools"><span id="status" role="status">Loading</span><div class="themes" id="themes" role="group" aria-label="Color theme"><button type="button" data-set="red" aria-label="Red theme" title="Red" aria-pressed="false"></button><button type="button" data-set="blue" aria-label="Dark blue theme" title="Dark blue" aria-pressed="false"></button><button type="button" data-set="black" aria-label="Black theme" title="Black" aria-pressed="false"></button><button type="button" data-set="gray" aria-label="Gray theme" title="Gray" aria-pressed="false"></button><button type="button" data-set="yellow" aria-label="Yellow theme" title="Yellow" aria-pressed="false"></button></div></div></div></header>
 <main>
 <section class="w hero" id="now">
-  <h1 id="finding">Reading the market</h1>
-  <div class="lead"><div><span class="price" id="price"></span><span id="change"></span></div><p id="story"></p></div>
+  <p class="legal"><b>Not financial advice.</b> This is a personal research project, and its forecasts can be wrong.</p>
+  <div class="lead">
+    <div><span class="price" id="price"></span><span id="change"></span></div>
+    <div class="say"><h1><span id="finding">Reading the market</span> <button type="button" class="info" id="infoBtn" aria-label="How this compares with past lows" aria-expanded="false" aria-controls="info">i</button></h1><p id="story"></p><div class="bubble" id="info" hidden></div></div>
+  </div>
   <div class="calc" id="calc">
     <div class="ask"><label for="qty">If I buy</label><input id="qty" type="number" min="0" step="any" value="1" inputmode="decimal"><select id="unit" aria-label="Unit"><option value="btc">Bitcoin</option><option value="usd">US dollars</option></select><span id="calcDay"></span></div>
     <p class="ans" id="ans" aria-live="polite"></p><p id="ansSub"></p>
@@ -53,7 +57,7 @@
 <section class="band" id="dates"><div class="w"><h2>Dates to watch</h2><ol id="cal"></ol></div></section>
 <section class="w" id="method"><h2>How far to trust this</h2><p class="sub" id="btSub"></p><div class="scroll"><table id="bt"></table></div>
   <div class="two"><div><h3>How it works</h3><ul id="how"></ul></div><div><h3>Data freshness</h3><div class="scroll"><table id="src"></table></div></div></div>
-  <p class="note">Research tool, not financial advice. Four cycles is a very small sample, and any of these patterns can stop working.</p>
+  <p class="note">This is a research tool, not financial advice. Four cycles is a very small sample, and any of these patterns can stop working.</p>
 </section>
 </main><div id="tip" hidden></div>
 <script type="module" src="app.js"></script></body></html>

@@ -33,7 +33,7 @@ function lines(svg, o) {
   lastX = -99;
   for (const v of o.marks || []) { const x = X(v.x); if (x < L || x > W - R) continue; s += `<path d="M${x} ${T}V${H - B}" stroke="var(--mut)" stroke-dasharray="2 4"/>`; if (x - lastX > 74 && x < W - 40) { s += `<text x="${x}" y="13" text-anchor="middle">${esc(v.label)}</text>`; lastX = x; } }
   for (const l of o.series) s += `<path d="${path(l.pts)}" fill="none" stroke="${l.color}" stroke-width="${l.w || 2}" stroke-linejoin="round"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''}/>`;
-  for (const d of o.dots || []) s += `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="5" fill="var(--red)" stroke="var(--panel)" stroke-width="2"/>` + (d.label ? `<text class="k" x="${X(d.x) + (d.dx || 0)}" y="${Y(d.y) + (d.dy || -12)}" text-anchor="${d.anchor || 'middle'}">${esc(d.label)}</text>` : '');
+  for (const d of o.dots || []) s += `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="5" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/>` + (d.label ? `<text class="k" x="${X(d.x) + (d.dx || 0)}" y="${Y(d.y) + (d.dy || -12)}" text-anchor="${d.anchor || 'middle'}">${esc(d.label)}</text>` : '');
   s += `<path class="cross" stroke="var(--ink)" d=""/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   const cross = svg.querySelector('.cross');
@@ -48,7 +48,7 @@ function months(svg, vals, up, on) {
   const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
   const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), T = 20, B = 24, k = (H - T - B - 16) / (hi - lo), z = T + hi * k, bw = W / 12;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = vals.map((v, i) => `<rect x="${i * bw + 2}" width="${bw - 4}" y="${v > 0 ? z - v * k : z}" height="${Math.max(1, Math.abs(v * k))}" fill="var(${i === on ? '--red' : '--c2'})"/><text x="${(i + .5) * bw}" y="${H - 4}" text-anchor="middle"${i === on ? ' class="k"' : ''}>${bw > 34 ? MONTHS[i].slice(0, 3) : MONTHS[i][0]}</text>${i === on || v === hi || v === Math.min(...vals) ? `<text class="k" x="${(i + .5) * bw}" y="${v > 0 ? z - v * k - 5 : z - v * k + 14}" text-anchor="middle">${pct(v, 1)}</text>` : ''}`).join('') + `<path d="M0 ${z}H${W}" stroke="var(--mut)"/>`;
+  svg.innerHTML = vals.map((v, i) => `<rect x="${i * bw + 2}" width="${bw - 4}" y="${v > 0 ? z - v * k : z}" height="${Math.max(1, Math.abs(v * k))}" fill="var(${i === on ? '--acc' : '--c2'})"/><text x="${(i + .5) * bw}" y="${H - 4}" text-anchor="middle"${i === on ? ' class="k"' : ''}>${bw > 34 ? MONTHS[i].slice(0, 3) : MONTHS[i][0]}</text>${i === on || v === hi || v === Math.min(...vals) ? `<text class="k" x="${(i + .5) * bw}" y="${v > 0 ? z - v * k - 5 : z - v * k + 14}" text-anchor="middle">${pct(v, 1)}</text>` : ''}`).join('') + `<path d="M0 ${z}H${W}" stroke="var(--mut)"/>`;
   svg.onpointermove = e => { const i = Math.floor((e.clientX - svg.getBoundingClientRect().left) / bw); if (vals[i] != null) placeTip(e, `${MONTHS[i]}\n${sgn(vals[i], 1)}, up ${pct(up[i])} of the time`); };
   svg.onpointerleave = () => tip.hidden = true;
 }
@@ -79,9 +79,10 @@ function renderPrice() {
 }
 function renderNow() {
   const { cur, day, drop, cycles } = S, done = cycles.filter(c => !c.open && c.name !== '2011').map(c => c.days), late = day > Math.max(...done);
-  $('finding').textContent = drop >= 0 ? 'Bitcoin is above its 2025 record high' : `Bitcoin is ${pct(-drop)} below its high${late ? ', and the usual date for the low has passed' : `, ${day} days after it`}`;
+  $('finding').textContent = drop >= 0 ? 'Bitcoin is above its 2025 record high' : `Bitcoin is ${pct(-drop)} below its record high`;
   const y = S.fc(365), again = S.sim.touch(cur.low);
-  $('story').textContent = `The last three lows came ${Math.min(...done)} to ${Math.max(...done)} days after the high. This is day ${day}. The lowest close so far is ${usd0(cur.low)} on ${date(cur.lowDate)}, day ${cur.days}. The four-year pattern centres on ${usd(y.mid)} a year from now, but a lower low within six months is still ${again > .5 ? 'more likely than not' : again > .35 ? 'close to a coin flip' : 'possible'}.`;
+  $('story').textContent = `Lowest close since then: ${usd0(cur.low)} on ${date(cur.lowDate)}. The four-year pattern points to about ${usd(y.mid)} in a year.`;
+  $('info').innerHTML = `<p>The last three lows came ${Math.min(...done)} to ${Math.max(...done)} days after the record high. Today is day ${day}, so the usual date for the low ${late ? 'has passed' : 'has not passed yet'}.</p><p>A price below ${usd0(cur.low)} within six months is still ${again > .5 ? 'more likely than not' : again > .35 ? 'close to a coin flip' : 'possible'}, at ${pct(again)}.</p>`;
   $('kpis').innerHTML = [['Below the record high', pct(-drop), `High ${usd0(cur.top)}, ${date(cur.topDate)}`], ['Days since the high', day, `Past lows: day ${done.join(', ')}`], ['Chance of being higher in a year', pct(y.up), `Middle estimate ${usd(y.mid)}`], ['Chance of a new low in six months', pct(again), `Below ${usd0(cur.low)}`]].map(k => `<div><dt>${k[0]}</dt><dd>${k[1]}<small>${k[2]}</small></dd></div>`).join('');
   renderPrice();
 }
@@ -106,7 +107,7 @@ function renderMain() {
   const pts = []; for (let i = S.i; i >= a; i -= step) pts.unshift([start + i * DAY, p[i]]);
   const hs = [0, 7, 14, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 365].map(h => h ? S.fc(h) : { h: 0, mid: S.price, lo80: S.price, hi80: S.price, lo50: S.price, hi50: S.price });
   const areas = [{ pts: hs.map(f => [S.today + f.h * DAY, f.lo80, f.hi80]), fill: 'var(--soft2)' }, { pts: hs.map(f => [S.today + f.h * DAY, f.lo50, f.hi50]), fill: 'var(--soft)' }];
-  const series = [{ pts, color: 'var(--ink)' }, { pts: hs.map(f => [S.today + f.h * DAY, f.mid]), color: 'var(--red)', dash: '5 4' }];
+  const series = [{ pts, color: 'var(--ink)' }, { pts: hs.map(f => [S.today + f.h * DAY, f.mid]), color: 'var(--acc)', dash: '5 4' }];
   let lo = Math.min(...pts.map(q => q[1]), ...hs.map(f => f.lo80)), hi = Math.max(...pts.map(q => q[1]), ...hs.map(f => f.hi80));
   if ($('trend').checked) {
     const b = [pts[0][0], ...Array.from({ length: 30 }, (_, k) => pts[0][0] + (end - pts[0][0]) * (k + 1) / 30)];
@@ -128,7 +129,7 @@ function renderMain() {
 $('trend').onchange = renderMain;
 
 function renderCycle() {
-  const cs = S.cycles.slice(1), cur = S.cur, colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--red)'], N = 760;
+  const cs = S.cycles.slice(1), cur = S.cur, colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--acc)'], N = 760;
   $('cycleTitle').textContent = 'Each fall has been shallower than the one before';
   $('cycleSub').textContent = `Falls from the high were ${cs.map(c => pct(-c.drop)).join(', ')}. The line below starts every cycle at its record high, so you can see where this one stands.`;
   const series = cs.map((c, k) => { const pts = []; for (let d = 0; d <= N && c.hi + d <= S.i; d += 3) pts.push([d, p[c.hi + d] / c.top - 1]); if (c.open) pts.push([S.day, S.drop]); return { pts, color: colors[k], w: c.open ? 3 : 2, name: c.name }; });
@@ -258,7 +259,7 @@ function renderWild() {
   const a = index('2024-10-01'), pts = []; for (let k = a; k <= S.i; k += 2) pts.push([start + k * DAY, p[k]]);
   const ys = pts.map(q => q[1]), xt = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => Date.UTC(2024, 9 + k * 3, 1)).filter(t => t < S.today);
   show($('cg'), () => lines($('cg'), { x: [pts[0][0], S.today], y: [Math.min(...ys) * .9, Math.max(...ys) * 1.06], yt: [40000, 60000, 80000, 100000, 120000], yf: short, xt, xf: t => date(t, { month: 'short', year: '2-digit' }), series: [{ pts, color: 'var(--ink)' }], dots: C.map(c => ({ x: m.utc(c.date), y: p[index(c.date)] })), tip: t => { const near = C.filter(c => Math.abs(m.utc(c.date) - t) < 5 * DAY); return `${date(t)}\n${usd0(p[Math.min(S.i, Math.round((t - start) / DAY))])}` + near.slice(0, 4).map(c => `\n${c.who}: ${usd0(c.lo)} to ${usd0(c.hi)}`).join(''); } }));
-  $('cgNote').innerHTML = `Red dots are disclosed purchases of the IBIT and BITB funds, collected by <a href="https://www.capitolexposed.com/crypto">CapitolExposed</a> (checked 25 Dec 2026, the list may be incomplete). Members can wait up to 45 days to report, so the public sees trades late. Share study: <a href="https://www.yieldtheory.app/research/does-copying-congress-stock-trades-work">Yield Theory</a>. On 9 Dec 2026 the House voted 296 to 126 to stop members buying shares. The bill does not mention crypto, and the Senate has not acted.`;
+  $('cgNote').innerHTML = `The dots are disclosed purchases of the IBIT and BITB funds, collected by <a href="https://www.capitolexposed.com/crypto">CapitolExposed</a> (checked 25 Dec 2026, the list may be incomplete). Members can wait up to 45 days to report, so the public sees trades late. Share study: <a href="https://www.yieldtheory.app/research/does-copying-congress-stock-trades-work">Yield Theory</a>. On 9 Dec 2026 the House voted 296 to 126 to stop members buying shares. The bill does not mention crypto, and the Senate has not acted.`;
   const v = t => Math.abs(t.t) > 2 ? '<b>Beats chance</b>' : 'No better than chance';
   table('sky', ['Rule', 'When it applies', 'Otherwise', 'Now', 'Verdict'], [['Rises after a full moon, tops at a new moon<small>Maren Altman’s rule, next 7 days</small>', sgn(W.moon.a, 1), sgn(W.moon.b, 1), nextMoon(), v(W.moon)], ...[['mercury', 'Mercury retrograde<small>average month</small>'], ['saturn', 'Saturn at a hard angle to Bitcoin’s birth chart<small>average month</small>'], ['mars', 'Mars at a hard angle to Bitcoin’s birth chart<small>average month</small>']].map(([k, n]) => [n, sgn(W[k].a, 1), sgn(W[k].b, 1), W[k].active ? 'Active' : nextSpan(k), v(W[k])])]);
   $('asText').textContent = `The best known is Maren Altman, who became known on TikTok and Twitter for reading Bitcoin’s “birth chart” (3 January 2009, its first block). Her rules can be tested, so here they are, against every day since 2014.`;
@@ -324,7 +325,28 @@ function socket() {
   ws.onmessage = e => { const d = JSON.parse(e.data); if (d.type !== 'ticker' || !(+d.price > 0)) return; live.price = +d.price; live.open = +d.open_24h; const now = Date.now(); if (now - (live.drawn || 0) > 900) { live.tick = live.drawn = now; renderPrice(); setStatus(); } };
   ws.onclose = () => { setTimeout(socket, wsDelay); wsDelay = Math.min(6e4, wsDelay * 2); };
 }
-compute(); renderSources(); setStatus();
+// ---------- page controls and tidy line endings ----------
+function setTheme(c) {
+  document.documentElement.dataset.color = c;
+  for (const b of $('themes').children) b.setAttribute('aria-pressed', b.dataset.set === c);
+}
+$('themes').onclick = e => { const c = e.target.dataset.set; if (!c) return; setTheme(c); try { localStorage.setItem('color', c); } catch { /* storage blocked: the choice lasts for this visit */ } };
+setTheme(document.documentElement.dataset.color || 'red');
+const info = open => { $('info').hidden = !open; $('infoBtn').setAttribute('aria-expanded', open); };
+$('infoBtn').onclick = () => info($('info').hidden);
+document.addEventListener('click', e => { if (!e.target.closest('#info, #infoBtn')) info(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('info').hidden) { info(false); $('infoBtn').focus(); } });
+// Join the last words of longer texts so that no line ends up holding a single word.
+function tidy() {
+  for (const el of document.querySelectorAll('main p, main h1 span, main h2, main li, main td')) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, last;
+    while ((n = walk.nextNode())) if (n.data.trim()) last = n;
+    if (last && last.data.trim().split(/\s+/).length > (el.tagName === 'TD' ? 2 : 5)) last.data = last.data.replace(/ (\S+) (\S+)\s*$/, (all, a, b) => (a + b).length < 9 ? `\u00a0${a}\u00a0${b}` : ` ${a}\u00a0${b}`);
+  }
+}
+new MutationObserver(tidy).observe(document.querySelector('main'), { childList: true, subtree: true });
+
+compute(); renderSources(); setStatus(); tidy();
 try {
   if (!(await api('status')).ok) throw 0;
   live.on = true; setStatus();
