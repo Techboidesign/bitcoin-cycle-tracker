@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bitcoin cycle tracker</title>
-<meta name="claude:search" content="A Bitcoin market dashboard with price history, halving cycles, falls from each record high, a one-year forecast range, a table of what is pushing the price, S&amp;P 500 cycles, trades by members of Congress, astrology calls, and calculators for a purchase today and a buying ladder. Five color themes: red, dark blue, black, gray and yellow.">
+<meta name="claude:search" content="A Bitcoin market dashboard with price history, halving cycles, falls from each record high, a one-year forecast range, a table of what is pushing the price, S&amp;P 500 cycles, trades by members of Congress, and calculators for a purchase today and a buying ladder. Five color themes: red, dark blue, black, gray and yellow.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <script>try{document.documentElement.dataset.color=localStorage.getItem("color")||"red"}catch{}</script></head><body>
 <header><div class="w top"><div class="brand"><b>Bitcoin cycle tracker</b><small>Project by <a href="https://techboi.design">Techboi.design</a></small></div><div class="tools"><b id="mini"></b><span id="status" role="status">Loading</span><div class="pick"><button type="button" id="themeBtn" aria-label="Change color theme" aria-expanded="false" aria-controls="themes"></button><div class="themes" id="themes" role="group" aria-label="Color theme"><button type="button" data-set="red" aria-label="Red theme" title="Red" aria-pressed="false"><span>Red</span></button><button type="button" data-set="blue" aria-label="Dark blue theme" title="Dark blue" aria-pressed="false"><span>Dark blue</span></button><button type="button" data-set="black" aria-label="Black theme" title="Black" aria-pressed="false"><span>Black</span></button><button type="button" data-set="gray" aria-label="Gray theme" title="Gray" aria-pressed="false"><span>Gray</span></button><button type="button" data-set="yellow" aria-label="Yellow theme" title="Yellow" aria-pressed="false"><span>Yellow</span></button></div></div></div></div>
-<nav aria-label="Sections"><div class="w scroll" id="nav"><a href="#now">Now</a><a href="#cycle">Cycle</a><a href="#forecast">Forecast</a><a href="#drivers">Drivers</a><a href="#wild">Congress and stars</a><a href="#stocks">S&amp;P 500</a><a href="#plan">Plan</a><a href="#dates">Dates</a><a href="#method">Method</a></div></nav></header>
+<nav aria-label="Sections"><div class="w scroll" id="nav"><a href="#now">Now</a><a href="#cycle">Cycle</a><a href="#forecast">Forecast</a><a href="#drivers">Drivers</a><a href="#congress">Congress</a><a href="#stocks">S&amp;P 500</a><a href="#plan">Plan</a><a href="#dates">Dates</a><a href="#method">Method</a></div></nav></header>
 <main>
 <section class="w hero" id="now">
   <p class="legal"><b>Not financial advice.</b> This is a personal research project, and its forecasts can be wrong.</p>
@@ -38,10 +38,8 @@
 <section class="w" id="drivers"><h2 id="drTitle"></h2><p class="sub">Each arrow is based on what Bitcoin did after similar moments in the past, not on opinion. Neutral means the past gives no clear answer.</p>
   <div class="strip" id="strip"></div><div class="scroll"><table id="dr"></table></div><p class="note" id="drNote"></p>
 </section>
-<section class="w" id="wild"><h2 id="wiTitle"></h2><p class="sub">Both follow the same rule as everything else here: they only count if their track record beats guessing.</p>
-  <h3>US Congress buying Bitcoin funds</h3><div class="strip" id="cgStrip"></div><p class="sub" id="cgText"></p><div class="panel"><svg id="cg" class="mid" role="img" aria-label="Bitcoin price with each disclosed purchase by a member of Congress"></svg></div><p class="note" id="cgNote"></p>
-  <h3>Astrology</h3><p class="sub" id="asText"></p><div class="scroll"><table id="sky"></table></div>
-  <h3>What the Bitcoin astrologers said, and what happened</h3><div class="scroll"><table id="calls"></table></div><p class="note" id="asNote"></p>
+<section class="w" id="congress"><h2 id="wiTitle"></h2><p class="sub">Members of the US Congress must report what they buy and sell. Here is how their Bitcoin purchases have turned out.</p>
+  <div class="strip" id="cgStrip"></div><p class="sub" id="cgText"></p><div class="panel"><svg id="cg" class="mid" role="img" aria-label="Bitcoin price with each disclosed purchase by a member of Congress"></svg></div><p class="note" id="cgNote"></p>
 </section>
 <section class="band" id="stocks"><div class="w"><h2 id="stTitle"></h2><p class="sub" id="stSub"></p>
   <div class="two"><div><h3>Stocks (S&amp;P 500) in each year of the US election cycle</h3><div id="pres"></div><h3 id="presQh"></h3><div id="presQ"></div></div><div><h3>Bitcoin in the same years</h3><div id="presBtc"></div></div></div>

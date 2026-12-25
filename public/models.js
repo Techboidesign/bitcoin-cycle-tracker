@@ -196,5 +196,4 @@ export function baseRate(values, p, i, h, width = 0.1) {
 }
 // Average return over h days after each date, and a t statistic for the difference between two sets.
 export const after = (p, idx, h) => idx.filter(i => i >= 0 && i + h < p.length).map(i => p[i + h] / p[i] - 1);
-export const tStat = (a, b) => (mean(a) - mean(b)) / Math.sqrt(sd(a) ** 2 / a.length + sd(b) ** 2 / b.length);
 export function correlation(a, b) { return ols(a, b).r; }
