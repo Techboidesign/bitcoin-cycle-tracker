@@ -66,4 +66,15 @@ nav a{line-height:44px}html{scroll-padding-top:116px}#toTop{right:14px;bottom:ca
 .nb{white-space:nowrap}
 @media(min-width:901px){.lead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:stretch}.lead>div{display:flex;flex-direction:column;justify-content:space-between;gap:20px}.say{text-align:left}.lead h1{margin:0;font-size:min(32px,2.5vw);white-space:nowrap;text-box:trim-both cap alphabetic}.lead .price{text-box:trim-both cap alphabetic}.lead p,#change{text-box:trim-end alphabetic}.lead .info{vertical-align:.16em}}
 @media(max-width:900px){.lead{display:block}.say{text-align:left;margin-top:24px}}
+/* buy and sell zones: the three colors keep their meaning in every theme, and each always comes with its name */
+:root{--zg:light-dark(#2f8f55,#46b577);--zy:light-dark(#e0a800,#e8b92e);--zr:light-dark(#c9341c,#ee6a50);--zgt:light-dark(#1f7040,#62cc90);--zrt:light-dark(#b32d16,#ff8a73)}
+.zone{background:var(--panel);padding:18px 14px;margin-bottom:2px;border-top:8px solid var(--z)}.g{--z:var(--zg)}.y{--z:var(--zy)}.r{--z:var(--zr)}.zone p{margin:0}.zone .note{margin-top:12px}
+.zhead{display:grid;gap:22px}.zone .zname{font-size:clamp(28px,4.2vw,44px);line-height:1.1;letter-spacing:-.02em;margin-bottom:10px}
+.meter{position:relative;display:grid;grid-template-columns:2fr 1fr 2fr;gap:2px;padding-top:18px}.meter span{border-top:16px solid var(--z);padding-top:6px;font-weight:700;font-size:15px;line-height:1.3}.meter small{display:block;font-weight:400;color:var(--mut);font-size:13px}.meter .g{text-align:right}.meter .y{text-align:center}
+#zMark{position:absolute;top:2px;width:0;height:0;margin-left:-9px;border:9px solid transparent;border-top:13px solid var(--ink);border-bottom:0}
+.zparts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}.zparts span,.zparts b,.zparts>div>small{display:block}.zparts span{font-size:14px}.zparts b{font-size:26px;line-height:1.25}.zparts small{font-size:13px;font-weight:400;color:var(--mut);letter-spacing:0}.zg{color:var(--zgt)}.zr{color:var(--zrt)}
+.tag{font-weight:700;border-left:12px solid var(--z);padding-left:10px}#zKey i{height:14px;background:var(--z);opacity:.6}.plain{padding-left:20px;margin:0;max-width:110ch}.plain li{margin-bottom:10px}
+@media(min-width:761px){.zone{padding:32px 40px 34px;margin-bottom:32px}.zhead{grid-template-columns:repeat(2,minmax(0,1fr));gap:56px;align-items:center}.zparts{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;margin-top:32px;padding-top:28px}.zone .note{margin-top:22px}.zone .note+.note{margin-top:8px}.plain li{margin-bottom:16px}}
+@media(max-width:760px){#zRec :is(th,td):is(:nth-child(2),:nth-child(5),:nth-child(7)){display:none}}
 .key .dot{width:10px;height:10px;border-radius:50%;background:var(--acc)}.key .dot.sold{background:none;border:2px solid var(--ink)}#lt a{color:inherit}
+@media(max-width:760px){#cgWho td,#lt td,#pk td{white-space:nowrap}#lt td:nth-child(2){white-space:normal;min-width:130px}#cgWho :is(th,td):is(:nth-child(3),:nth-child(4)),#pk :is(th,td):nth-child(3){display:none}}
