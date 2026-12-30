@@ -50,3 +50,17 @@ test('next high: three clocks land in 2029 and the price range is ordered', () =
   for (const d of N.dates) assert.equal(m.iso(d).slice(0, 4), '2029');
   assert.ok(N.lo < N.price && N.price < N.hi);
 });
+test('zones: weights add up, limits hold, and nothing looks ahead', () => {
+  near(Object.values(m.ZONE.weights).reduce((a, b) => a + b), 1, 1e-9);
+  assert.deepEqual([60, 59.9, 40.1, 40].map(m.zoneOf), ['green', 'yellow', 'yellow', 'red']);
+  const i = 3000, cut = p.slice(0, i + 1), none = p.map(() => NaN), lead = m.monthlyLead(H.monthly, 90);
+  const a = m.zone(p, F, i, start, none, lead), b = m.zone(cut, m.featureTable(cut), i, start, none.slice(0, i + 1), lead);
+  near(a.score, b.score, 1e-9);
+  for (const v of Object.values(a.parts)) assert.ok(v >= -1 && v <= 1);
+  const M = Object.fromEntries(Object.entries(H.monthly).map(([k, v]) => [k, v.slice(0, 91)]));
+  near(m.monthlyLead(M).dxy.lead, lead.dxy.lead, 1e-9);
+});
+test('zones: the known tops and bottoms land in the right color', () => {
+  const Z = JSON.parse(fs.readFileSync(new URL('../public/data/zones.json', import.meta.url))), on = d => m.zoneOf(Z.scores[Math.floor((m.utc(d) - m.utc(Z.from)) / (Z.step * m.DAY))]);
+  assert.equal(on('2021-11-08'), 'red'); assert.equal(on('2022-11-21'), 'green');
+});
