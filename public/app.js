@@ -33,7 +33,7 @@ function lines(svg, o) {
   lastX = -99;
   for (const v of o.marks || []) { const x = X(v.x); if (x < L || x > W - R) continue; s += `<path d="M${x} ${T}V${H - B}" stroke="var(--mut)" stroke-dasharray="2 4"/>`; if (x - lastX > 74 && x < W - 40) { s += `<text x="${x}" y="13" text-anchor="middle">${esc(v.label)}</text>`; lastX = x; } }
   for (const l of o.series) s += `<path d="${path(l.pts)}" fill="none" stroke="${l.color}" stroke-width="${l.w || 2}" stroke-linejoin="round"${l.dash ? ` stroke-dasharray="${l.dash}"` : ''}/>`;
-  for (const d of o.dots || []) s += `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="5" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/>` + (d.label ? `<text class="k" x="${X(d.x) + (d.dx || 0)}" y="${Y(d.y) + (d.dy || -12)}" text-anchor="${d.anchor || 'middle'}">${esc(d.label)}</text>` : '');
+  for (const d of o.dots || []) s += `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="5" ${d.sold ? 'fill="var(--panel)" stroke="var(--ink)"' : 'fill="var(--acc)" stroke="var(--panel)"'} stroke-width="2"/>` + (d.label ? `<text class="k" x="${X(d.x) + (d.dx || 0)}" y="${Y(d.y) + (d.dy || -12)}" text-anchor="${d.anchor || 'middle'}">${esc(d.label)}</text>` : '');
   s += `<path class="cross" stroke="var(--ink)" d=""/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   const cross = svg.querySelector('.cross');
@@ -55,7 +55,9 @@ function months(svg, vals, up, on) {
 const table = (id, head, rows, left = 1) => $(id).innerHTML = `<thead><tr>${head.map((h, i) => `<th${i < left ? ' class="l"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr${r.on ? ' class="on"' : ''}>${(r.cells || r).map((c, i) => `<td${i < left ? ' class="l"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
 
 // ---------- data ----------
-const [H, BT, snap, X, Z] = await Promise.all(['data/history.json', 'data/backtest.json', 'data/latest.json', 'data/extras.json', 'data/zones.json'].map(u => fetch(u).then(r => r.json())));
+const [H, BT, snap, X, Z] = await Promise.all(['data/history.json', 'data/backtest.json', 'data/latest.json', 'data/congress.json', 'data/zones.json'].map(u => fetch(u).then(r => r.json())));
+const listCongress = c => Object.assign(X, c, { congress: c.btc.filter(r => r.side === 'P'), congressSales: c.btc.filter(r => r.side === 'S') }); // X.congress: Bitcoin purchases, oldest first
+listCongress(X);
 const start = m.utc(H.btc.start), live = { on: false, markets: snap.markets, chain: snap.chain, mood: snap.mood }; // the stored snapshot stands in until live data arrives
 let p = [...H.btc.close], range = '4y';
 const api = name => fetch('api/' + name).then(r => { if (!r.ok) throw 0; return r.json(); });
@@ -199,7 +201,7 @@ function renderDrivers() {
   const yr = new Date(S.today + 30 * DAY).getUTCFullYear(), py = H.stocks.pres[(yr - 1) % 4];
   const avgUp = m.mean(H.stocks.pres.map(x => x.up)); rows.push({ group: 'Economy', name: `US election cycle (${yr})`, read: py.name, lean: py.up - avgUp > .08 ? 1 : py.up - avgUp < -.08 ? -1 : 0, why: `The S&amp;P 500 rose in ${pct(py.up)} of these years since 1950, average ${sgn(py.avg)}.` });
   const W = S.wild;
-  rows.push({ group: 'Politics', name: 'Congress Bitcoin purchases', read: `${pct(Math.abs(W.congress.now))} ${W.congress.now < 0 ? 'loss' : 'gain'} so far`, lean: 0, why: `${W.congress.under} of ${W.congress.n} purchases are at a loss. Four members are too few to tell us anything.` });
+  rows.push({ group: 'Politics', name: 'Congress Bitcoin purchases', read: `${pct(Math.abs(W.congress.now))} ${W.congress.now < 0 ? 'loss' : 'gain'} so far`, lean: 0, why: `${W.congress.under} of ${W.congress.n} purchases are at a loss. ${W.congress.people} members are too few to tell us anything.` });
   const up = rows.filter(r => r.lean > 0).length, dn = rows.filter(r => r.lean < 0).length;
   $('drTitle').textContent = `${up} signs point up, ${dn} point down, and ${rows.length - up - dn} say little`;
   rows.sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean) || b.lean - a.lean);
@@ -297,16 +299,36 @@ function wildTests() {
   congress.now = now / congress.avg - 1;
   return { congress };
 }
+const band = (lo, hi) => `${short(+lo.toPrecision(2))} to ${short(+hi.toPrecision(2))}`, near = r => Math.min(S.i, index(r.date)); // reports say $1,001 to $15,000: shown as $1k to $15k
 function renderWild() {
-  const W = S.wild = wildTests(), g = W.congress, C = X.congress;
+  const W = S.wild = wildTests(), g = W.congress, C = X.congress, D = X.congressSales, sum = (a, k) => a.reduce((x, r) => x + r[k], 0), mid = r => (r.lo + r.hi) / 2;
+  const who = Object.entries([...C, ...D].reduce((o, r) => { (o[r.who] ??= []).push(r); return o; }, {})).map(([name, v]) => { const b = v.filter(r => r.side === 'P'), s = v.filter(r => r.side === 'S'); return { name, r: v[0], b, s, out: b.length && sum(s, 'hi') >= sum(b, 'hi') && p[near(s.at(-1))], last: v.map(r => r.date).sort().at(-1), avg: b.length && sum(b.map(r => ({ m: mid(r) })), 'm') / b.reduce((x, r) => x + mid(r) / p[near(r)], 0) }; }).sort((a, b) => sum(b.b, 'lo') - sum(a.b, 'lo'));
   $('wiTitle').textContent = `Congress is ${pct(Math.abs(g.now))} ${g.now < 0 ? 'down' : 'up'} on its Bitcoin purchases`;
-  $('cgStrip').innerHTML = [['Disclosed purchases', g.n, `by ${g.people} members, no sales`], ['Average price paid', usd(g.avg), 'estimated from the reported ranges'], ['Purchases now at a loss', `${g.under} of ${g.n}`, `at ${usd0(S.price)}`], ['Six months after buying', sgn(g.r180), `any day in that period: ${sgn(g.any180)}`]].map(x => `<div><small>${x[0]}</small><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
-  $('cgText').textContent = `They ${g.r180 > g.any180 ? 'did pick better days than average over six months' : 'did not pick better days than average'}, but the list shows no sales before the fall. ${C.filter(c => c.who === 'David McCormick').length} of the ${g.n} purchases are one senator, mostly buying the early 2025 dip, so think of it as four people’s opinions, not ${g.n}. On ordinary shares, a study of 4,967 purchases by Congress found the typical one did 3.5 percentage points worse than the S&P 500 after six months.`;
+  $('cgStrip').innerHTML = [['Bitcoin purchases', g.n, `by ${g.people} members, ${band(sum(C, 'lo'), sum(C, 'hi'))} in total`], ['Bitcoin sales', D.length, D.length ? `${band(sum(D, 'lo'), sum(D, 'hi'))} in total` : 'none reported'], ['Average price paid', usd(g.avg), `${g.under} of ${g.n} purchases are now at a loss`], ['Six months after buying', sgn(g.r180), `any day in that period: ${sgn(g.any180)}`]].map(x => `<div><small>${x[0]}</small><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
+  $('cgText').textContent = `They ${g.r180 > g.any180 ? 'did pick better days than average over six months' : 'did not pick better days than average'}. Most of the money comes from ${who[0].name} and ${who[1].name}, so read this as a few people’s opinions, not a signal from Congress.`;
   const a = index('2024-10-01'), pts = []; for (let k = a; k <= S.i; k += 2) pts.push([start + k * DAY, p[k]]);
-  const ys = pts.map(q => q[1]), xt = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => Date.UTC(2024, 9 + k * 3, 1)).filter(t => t < S.today);
-  show($('cg'), () => lines($('cg'), { x: [pts[0][0], S.today], y: [Math.min(...ys) * .9, Math.max(...ys) * 1.06], yt: [40000, 60000, 80000, 100000, 120000], yf: short, xt, xf: t => date(t, { month: 'short', year: '2-digit' }), series: [{ pts, color: 'var(--ink)' }], dots: C.map(c => ({ x: m.utc(c.date), y: p[index(c.date)] })), tip: t => { const near = C.filter(c => Math.abs(m.utc(c.date) - t) < 5 * DAY); return `${date(t)}\n${usd0(p[Math.min(S.i, Math.round((t - start) / DAY))])}` + near.slice(0, 4).map(c => `\n${c.who}: ${usd0(c.lo)} to ${usd0(c.hi)}`).join(''); } }));
-  $('cgNote').innerHTML = `The dots are disclosed purchases of the IBIT and BITB funds, collected by <a href="https://www.capitolexposed.com/crypto">CapitolExposed</a> (checked 25 Dec 2026, the list may be incomplete). Members can wait up to 45 days to report, so the public sees trades late. Share study: <a href="https://www.yieldtheory.app/research/does-copying-congress-stock-trades-work">Yield Theory</a>. On 9 Dec 2026 the House voted 296 to 126 to stop members buying shares. The bill does not mention crypto, and the Senate has not acted.`;
+  const ys = pts.map(q => q[1]), xt = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => Date.UTC(2024, 9 + k * 3, 1)).filter(t => t < S.today), all = [...C, ...D];
+  $('cgKey').innerHTML = '<span><i class="dot"></i>Bought</span><span><i class="dot sold"></i>Sold</span>';
+  show($('cg'), () => lines($('cg'), { x: [pts[0][0], S.today], y: [Math.min(...ys) * .9, Math.max(...ys) * 1.06], yt: [40000, 60000, 80000, 100000, 120000], yf: short, xt, xf: t => date(t, { month: 'short', year: '2-digit' }), series: [{ pts, color: 'var(--ink)' }], dots: all.map(r => ({ x: m.utc(r.date), y: p[near(r)], sold: r.side === 'S' })), tip: t => { const c = all.filter(r => Math.abs(m.utc(r.date) - t) < 5 * DAY); return `${date(t)}\n${usd0(p[Math.min(S.i, Math.round((t - start) / DAY))])}` + c.slice(0, 4).map(r => `\n${r.who} ${r.side === 'S' ? 'sold' : 'bought'} ${band(r.lo, r.hi)}`).join(''); } }));
+  table('cgWho', ['Member', 'Bought', 'Sold', 'Average price paid', 'Result so far', 'Last trade'], who.map(w => [seat(w.name, w.r), w.b.length ? `${band(sum(w.b, 'lo'), sum(w.b, 'hi'))}<small>${w.b.length} ${w.b.length > 1 ? 'purchases' : 'purchase'}</small>` : 'None', w.s.length ? band(sum(w.s, 'lo'), sum(w.s, 'hi')) : 'None', w.avg ? usd(w.avg) : 'Unknown', w.avg ? updown((w.out || S.price) / w.avg - 1) + (w.out ? '<small>when sold</small>' : '') : 'Unknown', date(m.utc(w.last))]));
 }
+const seat = (name, r) => `${esc(name)}<small>${r.senate ? 'Senator' : `House, ${esc(r.state)}`}</small>`, updown = x => `<span class="${x < 0 ? 'down' : 'up'}">${sgn(x)}</span>`;
+let shown = 'crypto';
+function renderTrades() { // changes only when new reports arrive, not with the price
+  const T = X.score, best = T.slice(0, 8), rank = T.findIndex(r => r.who === 'Nancy Pelosi'), won = T.filter(r => r.gain > r.spx).length, most = T.filter(r => r.beat > .5).length;
+  $('pkTitle').textContent = `${T[0].who} has the best record, and Nancy Pelosi is number ${rank + 1}`;
+  $('pkSub').textContent = `We took every share purchase reported since 2025 by the ${T.length} members with at least ten of them, and compared each one with buying the S&P 500 on the same day. ${won} of the ${T.length} are ahead on average, but only ${most} picked winners more than half the time. A few big gains did much of the work.`;
+  table('pk', ['', 'Member', 'Purchases', 'Average gain', 'S&amp;P 500, same days', 'Picks that beat the S&amp;P 500', 'Gain if you copied them'], [...best, ...(rank >= 8 ? [T[rank]] : [])].map(r => ({ on: r.who === 'Nancy Pelosi', cells: [T.indexOf(r) + 1, seat(r.who, r), r.n, sgn(r.gain), sgn(r.spx), pct(r.beat), `${sgn(r.copy)}<small>S&amp;P 500: ${sgn(r.copySpx)}</small>`] })), 2);
+  $('pkNote').innerHTML = `Prices of ${date(m.utc(X.scoredOn))}. This assumes every purchase was kept until then, counts each one equally and leaves out options, which Pelosi uses a lot. Copying means buying on the day the report was filed. With this many members, some will look skilled by luck alone. Rankings of whole portfolios differ: <a href="https://finviz.com/news/279401/top-10-congress-stock-traders-2025-nancy-pelosi-marjorie-taylor-greene-both-bet-big-on-nvda-but-who-came-out-on-top">Unusual Whales</a> put Warren Davidson first and Pelosi 28th for 2025.`;
+  const tabs = { crypto: 'Bitcoin and crypto', pelosi: 'Nancy Pelosi', top: 'Top five pickers' };
+  $('ltTabs').innerHTML = Object.entries(tabs).map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === shown}">${n}</button>`).join('');
+  table('lt', ['Member', 'Trade', 'Amount', 'Traded', 'Made public'], X.latest[shown].slice(0, 12).map(r => [seat(r.who, r), `<span class="${r.side === 'S' ? 'down' : 'up'}">${r.side === 'S' ? 'Sold' : 'Bought'}</span> ${esc(r.name)}${r.option ? ' options' : ''}${r.ticker ? `<small>${esc(r.ticker)}</small>` : ''}`, band(r.lo, r.hi), date(m.utc(r.date)), `<a href="${esc(r.url)}">${date(m.utc(r.filed))}</a>`]), 2);
+  const paper = X.paper.reduce((a, r) => a + r.n, 0);
+  $('cgNote').innerHTML = `From ${X.filings.toLocaleString('en-US')} official <a href="https://disclosures-clerk.house.gov/FinancialDisclosure">House</a> and <a href="https://efdsearch.senate.gov/search/">Senate</a> reports filed from January 2025 to ${date(m.utc(X.through))}. They include trades by husbands, wives and children. Members have up to 45 days to report and give only a price range, so amounts are rough. ${paper} reports were filed on paper and are not counted, mostly from ${X.paper.slice(0, 3).map(r => esc(r.who)).join(', ')}.`;
+}
+$('ltTabs').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; shown = k; renderTrades(); tidy(); $('ltTabs').querySelector(`[data-k=${k}]`).focus(); };
+// A daily job on GitHub collects new reports into their own branch, so the page can be fresher than the copy it was published with.
+fetch('https://raw.githubusercontent.com/techboidesign/bitcoin-cycle-tracker/congress-data/public/data/congress.json').then(r => r.json()).then(c => { if (!c.btc?.length || !c.score?.length || c.scoredOn <= X.scoredOn) return; listCongress(c); renderWild(); renderDrivers(); renderTrades(); tidy(); }).catch(() => { /* the published copy stays */ });
 
 // ---------- plan and dates ----------
 function renderPlan() {
@@ -410,7 +432,7 @@ function tidy() {
 }
 new MutationObserver(tidy).observe(document.querySelector('main'), { childList: true, subtree: true });
 
-compute(); renderSources(); setStatus(); tidy(); onScroll();
+compute(); renderTrades(); renderSources(); setStatus(); tidy(); onScroll();
 try {
   if (!(await api('status')).ok) throw 0;
   live.on = true; setStatus();

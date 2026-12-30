@@ -8,6 +8,7 @@
     "start": "node server.mjs",
     "test": "node --test",
     "backtest": "node scripts/backtest.mjs && node scripts/zones.mjs",
+    "congress": "node scripts/congress.mjs",
     "snapshot": "node scripts/snapshot.mjs"
   }
 }
