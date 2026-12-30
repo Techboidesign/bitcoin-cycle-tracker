@@ -66,3 +66,4 @@ nav a{line-height:44px}html{scroll-padding-top:116px}#toTop{right:14px;bottom:ca
 .nb{white-space:nowrap}
 @media(min-width:901px){.lead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:stretch}.lead>div{display:flex;flex-direction:column;justify-content:space-between;gap:20px}.say{text-align:left}.lead h1{margin:0;font-size:min(32px,2.5vw);white-space:nowrap;text-box:trim-both cap alphabetic}.lead .price{text-box:trim-both cap alphabetic}.lead p,#change{text-box:trim-end alphabetic}.lead .info{vertical-align:.16em}}
 @media(max-width:900px){.lead{display:block}.say{text-align:left;margin-top:24px}}
+.key .dot{width:10px;height:10px;border-radius:50%;background:var(--acc)}.key .dot.sold{background:none;border:2px solid var(--ink)}#lt a{color:inherit}
