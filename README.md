@@ -3,7 +3,7 @@
 Plain JavaScript, no dependencies, Node 18 or newer.
 
 - Run it live on a Mac: double-click `Start tracker.command`, or run `npm start` and open http://localhost:4321
-- `npm test` checks the models and live-data parsing. `npm run backtest` replays the models on past dates.
+- `npm test` checks the models and live-data parsing. `npm run backtest` replays the models and the buy and sell zones on past dates; run it after `npm run snapshot`.
 - `public/` is the page, `lib/sources.mjs` the live data, `netlify/functions/api.mjs` the same data on Netlify.
 - `npm run snapshot` refreshes the stored data; without the `/api` endpoints the page shows that dated snapshot.
 

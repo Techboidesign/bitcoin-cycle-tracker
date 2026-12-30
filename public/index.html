@@ -6,13 +6,20 @@
 <link rel="stylesheet" href="style.css">
 <script>try{document.documentElement.dataset.color=localStorage.getItem("color")||"red"}catch{}</script></head><body>
 <header><div class="w top"><div class="brand"><b>Bitcoin cycle tracker</b><small>Project by <a href="https://techboi.design">Techboi.design</a></small></div><div class="tools"><b id="mini"></b><span id="status" role="status">Loading</span><div class="pick"><button type="button" id="themeBtn" aria-label="Change color theme" aria-expanded="false" aria-controls="themes"></button><div class="themes" id="themes" role="group" aria-label="Color theme"><button type="button" data-set="red" aria-label="Red theme" title="Red" aria-pressed="false"><span>Red</span></button><button type="button" data-set="blue" aria-label="Dark blue theme" title="Dark blue" aria-pressed="false"><span>Dark blue</span></button><button type="button" data-set="black" aria-label="Black theme" title="Black" aria-pressed="false"><span>Black</span></button><button type="button" data-set="gray" aria-label="Gray theme" title="Gray" aria-pressed="false"><span>Gray</span></button><button type="button" data-set="yellow" aria-label="Yellow theme" title="Yellow" aria-pressed="false"><span>Yellow</span></button></div></div></div></div>
-<nav aria-label="Sections"><div class="w scroll" id="nav"><a href="#now">Now</a><a href="#cycle">Cycle</a><a href="#forecast">Forecast</a><a href="#drivers">Drivers</a><a href="#congress">Congress</a><a href="#stocks">S&amp;P 500</a><a href="#plan">Plan</a><a href="#dates">Dates</a><a href="#method">Method</a></div></nav></header>
+<nav aria-label="Sections"><div class="w scroll" id="nav"><a href="#now">Now</a><a href="#zones">Zones</a><a href="#cycle">Cycle</a><a href="#forecast">Forecast</a><a href="#drivers">Drivers</a><a href="#congress">Congress</a><a href="#stocks">S&amp;P 500</a><a href="#plan">Plan</a><a href="#dates">Dates</a><a href="#method">Method</a></div></nav></header>
 <main>
 <section class="w hero" id="now">
   <p class="legal"><b>Not financial advice.</b> This is a personal research project, and its forecasts can be wrong.</p>
   <div class="lead">
     <div><span class="price" id="price"></span><span id="change"></span></div>
     <div class="say"><h1><span id="finding">Reading the market</span> <button type="button" class="info" id="infoBtn" aria-label="How this compares with past lows" aria-expanded="false" aria-controls="info">i</button></h1><p id="story"></p><div class="bubble" id="info" hidden></div></div>
+  </div>
+  <div class="zone" id="zone">
+    <div class="zhead"><div><p class="zname" id="zName"></p><p id="zSay"></p></div>
+    <div class="meter" id="zMeter" role="img"><i id="zMark"></i><span class="r">Red<small>sell</small></span><span class="y">Yellow<small>wait</small></span><span class="g">Green<small>buy</small></span></div></div>
+    <div class="zparts" id="zParts"></div>
+    <p class="note"><b>Not financial advice.</b> <span id="zNote"></span> <a href="#zones">See how the zones did in the past</a></p>
+    <p class="note" id="zAge"></p>
   </div>
   <div class="calc" id="calc">
     <div class="ask"><label for="qty">If I buy</label><input id="qty" type="number" min="0" step="any" value="1" inputmode="decimal"><select id="unit" aria-label="Unit"><option value="btc">Bitcoin</option><option value="usd">Dollars</option></select><span id="calcDay"></span></div>
@@ -25,6 +32,11 @@
     <p class="note" id="mainNote"></p>
   </div>
   <dl class="kpis" id="kpis"></dl>
+</section>
+<section class="band" id="zones"><div class="w"><h2>Would the zones have worked?</h2><p class="sub" id="zSub"></p>
+  <div class="scroll"><table id="zRec"></table></div>
+  <h3>Bitcoin’s price and the zone it was in</h3><div class="key" id="zKey"><span><i class="g"></i>Green</span><span><i class="y"></i>Yellow</span><span><i class="r"></i>Red</span></div><svg id="zChart" class="mid" role="img" aria-label="Bitcoin price since 2016, shaded by the zone it was in"></svg>
+  <h3>Before you trade on this</h3><ul class="plain" id="zLimits"></ul></div>
 </section>
 <section class="w" id="cycle"><h2 id="cycleTitle"></h2><p class="sub" id="cycleSub"></p>
   <div class="panel"><div class="key" id="ddKey"></div><svg id="dd" class="mid" role="img" aria-label="Fall from each record high by days since the high"></svg></div>

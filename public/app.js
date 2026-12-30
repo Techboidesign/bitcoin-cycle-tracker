@@ -55,7 +55,7 @@ function months(svg, vals, up, on) {
 const table = (id, head, rows, left = 1) => $(id).innerHTML = `<thead><tr>${head.map((h, i) => `<th${i < left ? ' class="l"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr${r.on ? ' class="on"' : ''}>${(r.cells || r).map((c, i) => `<td${i < left ? ' class="l"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
 
 // ---------- data ----------
-const [H, BT, snap, X] = await Promise.all(['data/history.json', 'data/backtest.json', 'data/latest.json', 'data/extras.json'].map(u => fetch(u).then(r => r.json())));
+const [H, BT, snap, X, Z] = await Promise.all(['data/history.json', 'data/backtest.json', 'data/latest.json', 'data/extras.json', 'data/zones.json'].map(u => fetch(u).then(r => r.json())));
 const start = m.utc(H.btc.start), live = { on: false, markets: snap.markets, chain: snap.chain, mood: snap.mood }; // the stored snapshot stands in until live data arrives
 let p = [...H.btc.close], range = '4y';
 const api = name => fetch('api/' + name).then(r => { if (!r.ok) throw 0; return r.json(); });
@@ -160,12 +160,8 @@ function renderForecast() {
 
 // ---------- drivers ----------
 function monthlyLead() {
-  const M = H.monthly, ch = (k, j, l) => k === 'us10y' || k === 'vix' ? M[k][j] - M[k][j - l] : Math.log(M[k][j] / M[k][j - l]);
-  const out = {};
-  for (const k of ['spx', 'dxy', 'us10y', 'vix', 'gold', 'oil']) {
-    const a = [], b = [], c = [], d = []; let lastJ;
-    for (let j = 3; j < M.dates.length; j++) { if (M.dates[j] < '2014' || M[k][j] == null) continue; a.push(ch(k, j, 1)); b.push(ch('btc', j, 1)); lastJ = j; if (j + 1 < M.dates.length) { c.push(ch(k, j, 3)); d.push(ch('btc', j + 1, 1)); } }
-    out[k] = { same: m.correlation(a, b), lead: m.correlation(c, d), n: a.length, beta: m.ols(a, b).b, ch3: ch(k, lastJ, 3), month: M.dates[lastJ] };
+  const out = m.monthlyLead(H.monthly);
+  for (const k in out) {
     const q = live.markets?.[k]; // live: average of the last 21 sessions against the 21 sessions three months earlier
     if (q?.values.length > 90) { const v = q.values, x = m.mean(v.slice(-21)), z = m.mean(v.slice(-84, -63)); out[k].ch3 = k === 'us10y' || k === 'vix' ? x - z : Math.log(x / z); out[k].month = null; }
   }
@@ -208,8 +204,58 @@ function renderDrivers() {
   $('drTitle').textContent = `${up} signs point up, ${dn} point down, and ${rows.length - up - dn} say little`;
   rows.sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean) || b.lean - a.lean);
   table('dr', ['Sign', 'Points', 'Right now', 'What the past shows'], rows.map(r => [`${r.name}<small>${r.group}</small>`, r.lean > 0 ? '<span class="up">▲ Up</span>' : r.lean < 0 ? '<span class="down">▼ Down</span>' : '<span class="flat">Neutral</span>', r.read, r.why]), 4);
-  $('drNote').textContent = 'Several of these measure almost the same thing: how far the price is from its averages. So do not count them as separate votes. Mixing them into one formula did worse in testing than the halving pattern alone.';
-  renderStrip(); renderStocks();
+  $('drNote').textContent = 'Several of these measure almost the same thing: how far the price is from its averages. So do not count them as separate votes. Mixing them into one formula did worse in testing than the halving pattern alone. The zone score at the top uses only the few with the best record, and gives the halving pattern half of the weight.';
+  S.zone = m.zone(p, F, i, start, ms, lead); S.mvrvDate = mv.dates.at(-1);
+  renderZone(); renderStrip(); renderStocks();
+}
+// ---------- buy and sell zones ----------
+const ZONES = { green: ['Green', 'leans buy', 'g'], yellow: ['Yellow', 'wait', 'y'], red: ['Red', 'leans sell', 'r'] };
+function renderZone() {
+  const { score, zone, parts } = S.zone, [name, act, cls] = ZONES[zone], W = m.ZONE.weights, now = Math.round(score), R = Z.record[zone], F = S.F[S.i], edge = Math.min(Math.abs(score - m.ZONE.green), Math.abs(score - m.ZONE.red));
+  $('zone').className = 'zone ' + cls;
+  $('zName').innerHTML = `<b>${name} zone:</b> ${act}`;
+  $('zSay').textContent = `Score ${now} of 100. ${edge < 5 ? `That is close to the limit, so the color can change soon. ` : ''}Since 2016 this zone came up in ${R.periods} separate periods, and Bitcoin was higher a year later in ${pct(R.h365.up)} of those weeks. For any week, that is ${pct(Z.all.h365.up)}.`;
+  $('zMark').style.left = score + '%'; $('zMeter').setAttribute('aria-label', `Score ${now} out of 100, ${name.toLowerCase()} zone. Red up to ${m.ZONE.red}, green from ${m.ZONE.green}.`);
+  const vs = x => `${pct(Math.abs(Math.exp(x) - 1))} ${x < 0 ? 'below' : 'above'}`, econ = Object.entries(m.economyLeans(S.lead)).filter(x => x[1]);
+  const names = { dxy: 'the dollar', spx: 'the S&P 500', us10y: 'US interest rates', vix: 'stock market fear', gold: 'gold', oil: 'oil' }, list = econ.map(([k, l]) => `${names[k]} (${l > 0 ? 'helps' : 'hurts'})`).join(', ');
+  const info = {
+    cycle: ['Four-year cycle', `Day ${Math.round((S.today - m.utc(m.HALVINGS.at(-1))) / DAY)} since the halving`],
+    value: ['Cheap or expensive', `${vs(F[1])} its 200-week average`],
+    trend: ['Price trend', `${sgn(Math.exp(F[2]) - 1)} in 90 days`],
+    economy: ['Economy', list ? list[0].toUpperCase() + list.slice(1) : 'No clear signal'],
+  };
+  $('zParts').innerHTML = Object.entries(info).map(([k, [n, read]]) => { const v = Math.round(parts[k] * W[k] * 50), most = Math.round(W[k] * 500) / 10; return `<div><span>${n}</span><b class="${v > 0 ? 'zg' : v < 0 ? 'zr' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}<small> of ${Math.round(most)} points</small></b><small>${esc(read)}</small></div>`; }).join('');
+  $('zNote').textContent = `The score starts at 50, and each part adds or takes away points. It looks 6 to 12 months ahead and says nothing about the coming weeks. There is still a ${pct(S.sim.touch(S.cur.low))} chance of a new low within six months.`;
+  const bad = live.on && live.ready ? [!live.daily && 'the Bitcoin price history', stale('markets', ['spx', 'dxy']) && 'the stock and dollar prices', stale('chain', ['mvrv']) && 'what holders paid'].filter(Boolean) : [];
+  $('zAge').textContent = live.failed ? `Worked out from stored data of ${date(Date.parse(snap.asOf))}, because live data is not available here.` : !live.ready ? 'Updating with live data…'
+    : `Worked out at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} from live data. It is worked out again each time you load the page, and every few minutes while it is open. What holders paid is published once a day, latest ${date(m.utc(S.mvrvDate), { day: 'numeric', month: 'short' })}.${bad.length ? ` Not answering just now, so older data is used: ${bad.join(', ')}.` : ''}`;
+  renderZoneChart();
+}
+const stale = (feed, keys) => live[feed].asOf === snap[feed].asOf || keys.some(k => live[feed].errors?.[k]);
+function renderZoneChart() {
+  const a = index(Z.from), at = k => a + k * Z.step, runs = [], fill = { green: 'var(--zg)', yellow: 'var(--zy)', red: 'var(--zr)' };
+  const weeks = [...Z.scores.map((s, k) => [start + at(k) * DAY, m.zoneOf(s)]), [S.today, S.zone.zone]].filter((w, k, all) => k === all.length - 1 || w[0] < S.today);
+  weeks.forEach(([t, z], k) => { if (runs.at(-1)?.z !== z) { if (runs.length) runs.at(-1).b = t; runs.push({ z, a: t, b: t }); } else runs.at(-1).b = t; });
+  const pts = []; for (let k = a; k < S.i; k += 5) pts.push([start + k * DAY, p[k]]); pts.push([S.today, S.price]);
+  const lo = Math.min(...pts.map(q => q[1])) * .8, hi = Math.max(...pts.map(q => q[1])) * 1.25;
+  show($('zChart'), () => lines($('zChart'), {
+    x: [pts[0][0], S.today], y: [lo, hi], log: true, yt: [1000, 3000, 10000, 30000, 100000], yf: short, xt: Array.from({ length: 12 }, (_, k) => Date.UTC(2017 + k, 0, 1)), xf: t => new Date(t).getUTCFullYear(),
+    areas: runs.map(r => ({ pts: [[r.a, lo, hi], [r.b, lo, hi]], fill: `color-mix(in srgb,${fill[r.z]} 38%,transparent)` })), series: [{ pts, color: 'var(--ink)' }],
+    tip: t => `${date(t)}\n${usd0(p[Math.min(S.i, Math.round((t - start) / DAY))])}\n${ZONES[weeks.filter(w => w[0] <= t).at(-1)?.[1] || 'green'][0]} zone`,
+  }));
+}
+{
+  const r = Z.record, n = x => Math.round(x), chg = x => sgn(x);
+  $('zSub').textContent = `The same rules were replayed week by week from ${monthYear(m.utc(Z.from))} to ${monthYear(m.utc(Z.to))}, using only what was known at the time. The three zones did behave differently, but the rules were chosen by someone who already knew this history, so expect less from them in the future.`;
+  table('zRec', ['Zone', 'Weeks', 'Separate periods', 'Higher 6 months later', 'Typical change', 'Higher 1 year later', 'Typical change'], [...Object.keys(ZONES).map(z => [`<span class="tag ${ZONES[z][2]}">${ZONES[z][0]}</span>`, r[z].weeks, r[z].periods, pct(r[z].h180.up), chg(r[z].h180.median), pct(r[z].h365.up), chg(r[z].h365.median)]), ['Any week', Z.scores.length, '', pct(Z.all.h180.up), chg(Z.all.h180.median), pct(Z.all.h365.up), chg(Z.all.h365.median)]]);
+  const deep = Z.dips.reduce((a, b) => b.dip < a.dip ? b : a);
+  $('zLimits').innerHTML = [
+    `Buying at the first green week and selling at the first red one turned $1 into about $${n(Z.zones.times)}, after ${pct(Z.fee, 1)} fees and before tax. Simply holding gave $${n(Z.hold.times)}. But that is only ${Z.zones.trades} trades, and small changes to the rules gave anything from $${n(Z.variants[0])} to $${n(Z.variants[1])}. So it is not proven that trading the zones beats holding.`,
+    `The zones did lose less on the way down. The worst drop was ${pct(-Z.zones.worst)}, against ${pct(-Z.hold.worst)} when holding.`,
+    `Green does not mean the bottom is in. After the move into green in ${monthYear(m.utc(deep.date))}, the price fell another ${pct(-deep.dip)} within six months.`,
+    `These years hold only about two and a half Bitcoin cycles, and half of the score rests on that cycle repeating. If it stops, the zones will be wrong.`,
+    `Fear and Greed gets no points. Buying when people were fearful worked ${pct(Z.fear.buy.up)} of the time over six months, against ${pct(Z.fear.any.up)} normally. Trades by Congress, fund flows and the other signs get none either, because their record is too short or no better than chance.`,
+  ].map(x => `<li>${x}</li>`).join('');
 }
 function renderStrip() {
   const q = live.markets, names = { spx: 'S&P 500', spxFut: 'S&P 500 futures', ndx: 'Nasdaq', dxy: 'US dollar index', us10y: 'US 10-year interest rate', vix: 'Stock market fear (VIX)', gold: 'Gold', oil: 'Brent oil', eth: 'Ether', ibit: 'BlackRock ETF (IBIT)', mstr: 'Strategy (MSTR)' };
@@ -315,7 +361,7 @@ function renderSources() {
 function setStatus() { digits('status', live.price ? `${Date.now() - live.tick > 18e4 ? 'Delayed, last price' : 'Live,'} ${new Date(live.tick).toLocaleTimeString('en-GB')}` : live.on ? 'Connecting to live prices' : `Snapshot, ${new Date(snap.asOf).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`); }
 async function pullBtc() {
   const last = m.iso(start + (H.btc.close.length - 1) * DAY), d = await api('btc?since=' + last);
-  if (d.daily) { const q = [...H.btc.close]; d.daily.dates.forEach((x, k) => { const j = Math.round((m.utc(x) - start) / DAY); if (j <= q.length) q[j] = d.daily.values[k]; }); p = q; }
+  if (d.daily) { const q = [...H.btc.close]; d.daily.dates.forEach((x, k) => { const j = Math.round((m.utc(x) - start) / DAY); if (j <= q.length) q[j] = d.daily.values[k]; }); p = q; live.daily = true; }
   if (d.spot && Date.now() - (live.drawn || 0) > 2e4) { live.price = d.spot.price; live.open = d.spot.open; live.tick = Date.now(); renderPrice(); } // the stream wins while it is running
   setStatus();
 }
@@ -369,5 +415,5 @@ try {
   if (!(await api('status')).ok) throw 0;
   live.on = true; setStatus();
   await Promise.all([every(60, async () => { try { await pullBtc(); } finally { setStatus(); } if (Date.now() - (live.computed || 0) > 29e4) { live.computed = Date.now(); compute(); renderSources(); } }), every(60, async () => { live.markets = { ...live.markets, ...await api('markets') }; renderDrivers(); renderSources(); }), every(600, async () => { live.chain = { ...live.chain, ...await api('chain') }; compute(); renderDates(); renderSources(); }), every(900, async () => { live.mood = { ...live.mood, ...await api('mood') }; renderDrivers(); renderSources(); })]);
-  setStatus(); socket();
-} catch { /* no live endpoints here: the page stays on its snapshot */ }
+  live.ready = true; renderZone(); setStatus(); socket();
+} catch { live.failed = true; renderZone(); /* no live endpoints here: the page stays on its snapshot */ }

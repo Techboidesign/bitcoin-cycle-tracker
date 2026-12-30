@@ -197,3 +197,39 @@ export function baseRate(values, p, i, h, width = 0.1) {
 // Average return over h days after each date, and a t statistic for the difference between two sets.
 export const after = (p, idx, h) => idx.filter(i => i >= 0 && i + h < p.length).map(i => p[i + h] / p[i] - 1);
 export function correlation(a, b) { return ols(a, b).r; }
+
+// ---------- economy ----------
+// Which three-month moves in the economy hinted at Bitcoin's next month, using monthly data up to index `end`.
+export function monthlyLead(M, end = M.dates.length - 1) {
+  const ch = (k, j, l) => k === 'us10y' || k === 'vix' ? M[k][j] - M[k][j - l] : Math.log(M[k][j] / M[k][j - l]), out = {};
+  for (const k of ['spx', 'dxy', 'us10y', 'vix', 'gold', 'oil']) {
+    const a = [], b = [], c = [], d = []; let lastJ;
+    for (let j = 3; j <= end; j++) { if (M.dates[j] < '2014' || M[k][j] == null) continue; a.push(ch(k, j, 1)); b.push(ch('btc', j, 1)); lastJ = j; if (j < end) { c.push(ch(k, j, 3)); d.push(ch('btc', j + 1, 1)); } }
+    out[k] = { same: correlation(a, b), lead: correlation(c, d), n: a.length, beta: ols(a, b).b, ch3: ch(k, lastJ, 3), month: M.dates[lastJ] };
+  }
+  return out;
+}
+// A link counts only when it is stronger than luck would usually give.
+export const economyLeans = lead => { const bar = 2 / Math.sqrt(lead.spx.n); return Object.fromEntries(Object.entries(lead).map(([k, l]) => [k, Math.abs(l.lead) > bar ? Math.sign(l.lead * l.ch3) : 0])); };
+
+// ---------- buy and sell zones ----------
+// Four parts, each from -1 (sell) to +1 (buy). The score runs from 0 to 100, with 50 in the middle.
+export const ZONE = { weights: { cycle: .5, value: .25, trend: .125, economy: .125 }, green: 60, red: 40 };
+export const zoneOf = score => score >= ZONE.green ? 'green' : score <= ZONE.red ? 'red' : 'yellow';
+// Share of the last four years with a reading at or below day i's.
+export function rank4y(a, i) {
+  let n = 0, k = 0; if (!Number.isFinite(a[i])) return NaN;
+  for (let j = Math.max(0, i - 1460); j <= i; j++) if (Number.isFinite(a[j])) { n++; if (a[j] <= a[i]) k++; }
+  return n >= 365 ? k / n : NaN;
+}
+export function zone(p, F, i, start, mvrv, lead) {
+  const col = j => F.map(r => r ? r[j] : NaN), rank = as => { const r = as.map(a => rank4y(a, i)).filter(Number.isFinite); return r.length ? 2 * mean(r) - 1 : 0; };
+  const parts = {
+    cycle: 2 * normCdf(CONTENDERS.cycle(p, F, i, 365, start) / coneVol(p, i)) - 1,
+    value: -rank([col(1), col(3), mvrv]),
+    trend: rank([col(0), col(2)]),
+    economy: Math.max(-1, Math.min(1, Object.values(economyLeans(lead)).reduce((s, x) => s + x, 0) / 2)),
+  };
+  const score = 50 + 50 * Object.entries(ZONE.weights).reduce((s, [k, w]) => s + w * parts[k], 0);
+  return { parts, score, zone: zoneOf(score) };
+}
