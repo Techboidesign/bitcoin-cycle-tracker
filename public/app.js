@@ -95,7 +95,7 @@ function renderNow() {
   const y = S.fc(365), again = S.sim.touch(cur.low);
   $('story').innerHTML = `Its lowest point since then was <b>${usd0(cur.low)}</b>, on ${date(cur.lowDate)}. If the usual four-year pattern holds, it could be <mark>around ${usd(y.mid)} in a year</mark>.`;
   $('info').innerHTML = `<p>After its last three record highs, Bitcoin hit bottom ${Math.min(...done)} to ${Math.max(...done)} days later. Today is day ${day}, so ${late ? 'if the pattern holds, the bottom should already be behind us' : 'the usual time for the bottom has not passed yet'}.</p><p>That is not certain. There is a ${pct(again)} chance that Bitcoin drops below ${usd0(cur.low)} at some point in the next six months.</p>`;
-  $('kpis').innerHTML = [['Chance of a rise', y.up, `A year from now. Best guess ${usd(y.mid)}`], ['Chance of a new low', again, `Within six months, under ${usd0(cur.low)}`]].map(k => `<div><dt>${k[0]}</dt><dd><span class="ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="v" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${k[1] * 100} 100"/></svg><b>${pct(k[1])}</b></span><small>${k[2]}</small></dd></div>`).join('');
+  $('kpis').innerHTML = [['Rise', y.up, 'Chance in a year'], ['New low', again, 'Chance in six months']].map(k => `<div><dt>${k[0]}<small>${k[2]}</small></dt><dd>${pct(k[1])}</dd></div>`).join('');
   renderPrice();
 }
 // ---------- calculator: always priced now, always dated today ----------
@@ -233,9 +233,8 @@ const ZONES = { green: ['Green', 'leans buy', 'g'], yellow: ['Yellow', 'wait', '
 function renderZone() {
   const { score, zone, parts } = S.zone, [name, act, cls] = ZONES[zone], W = m.ZONE.weights, now = Math.round(score), R = Z.record[zone], F = S.F[S.i], edge = Math.min(Math.abs(score - m.ZONE.green), Math.abs(score - m.ZONE.red));
   $('zone').className = 'zone ' + cls;
-  // simple view: a dial. Half a circle holds the 100 points, red on the left and green on the right.
-  const pt = (v, rad) => { const t = Math.PI * (1 - v / 100); return `${(120 + rad * Math.cos(t)).toFixed(1)} ${(118 - rad * Math.sin(t)).toFixed(1)}`; }, arc = (from, to, c) => `<path d="M${pt(from, 98)}A98 98 0 0 1 ${pt(to, 98)}" stroke="var(--${c})"/>`;
-  $('dial').innerHTML = `<svg viewBox="0 0 240 132" role="img" aria-label="${name} zone, ${act}. Score ${now} out of 100.">${arc(0, m.ZONE.red - .7, 'zr')}${arc(m.ZONE.red + .7, m.ZONE.green - .7, 'zy')}${arc(m.ZONE.green + .7, 100, 'zg')}<path class="needle" d="M120 118L${pt(score, 76)}"/><circle cx="120" cy="118" r="9"/></svg><div class="dends"><span>Sell</span><span>Buy</span></div><p><b>${act[0].toUpperCase() + act.slice(1)}</b><span>${name} zone, ${now} of 100${edge < 5 ? ', but close to the limit' : ''}</span></p>`;
+  // simple view: the lean in words, then a flat line with a marker at the score
+  $('dial').innerHTML = `<p><b>${act[0].toUpperCase() + act.slice(1)}</b><span>${now} of 100${edge < 5 ? ', close to the limit' : ''}</span></p><div class="lean" role="img" aria-label="${name} zone. Score ${now} out of 100, from sell on the left to buy on the right."><i class="r"></i><i class="y"></i><i class="g"></i><b style="left:${score}%"></b></div><div class="dends"><span>Sell</span><span>Buy</span></div>`;
   $('zName').innerHTML = `<b>${name} zone:</b> ${act}`;
   const pts = k => Math.round(parts[k] * W[k] * 50), say = { cycle: ['the four-year cycle', 'the four-year cycle'], value: ['a cheap price', 'an expensive price'], trend: ['a rising trend', 'a falling trend'], economy: ['the economy', 'the economy'] };
   const pro = Object.keys(say).filter(k => pts(k) > 0).map(k => say[k][0]), con = Object.keys(say).filter(k => pts(k) < 0).map(k => say[k][1]), next = zone !== 'yellow' ? 'yellow' : score > 50 ? 'green' : 'red';
