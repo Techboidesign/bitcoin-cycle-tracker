@@ -10,7 +10,7 @@ const sgn = (x, d = 0) => (+(x * 100).toFixed(d) > 0 ? '+' : '') + pct(x, d);
 const date = (t, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
 const monthYear = t => date(t, { month: 'long', year: 'numeric' });
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
-let full = false; try { full = localStorage.getItem('view') === 'full'; } catch { /* storage blocked: start simple */ }
+let full = document.documentElement.dataset.level === 'detailed';
 // Lists that are redrawn with live data keep what the reader opened or closed.
 const isOpen = (box, k) => { const d = $(box).querySelector(`[data-k="${k}"]`); return (d ? d.open : full) ? ' open' : ''; };
 const bar3 = (name, share, value, on) => `<div class="bar${on ? ' on' : ''}"><span>${name}</span><i style="width:${share * 100}%"></i><span>${value}</span></div>`;
@@ -84,6 +84,9 @@ function renderPrice() {
   const x = live.price ?? S.price, prev = live.open ?? p.at(-2);
   digits('price', usd0(x)); digits('mini', usd0(x));
   $('change').textContent = `${sgn(x / prev - 1, 1)} ${live.open ? 'in 24 hours' : 'since the previous daily close'}`;
+  // simple view: where today's price sits between the low of this drop and the record high
+  const { low, top } = S.cur, at = Math.max(0, Math.min(1, (x - low) / (top - low))) * 100;
+  $('span').innerHTML = `<div class="track"><i style="width:${at}%"></i><b style="left:${at}%"></b></div><div class="ends"><span>Recent low<b>${usd0(low)}</b></span><span>Record high<b>${usd0(top)}</b></span></div>`;
   renderCalc();
 }
 function renderNow() {
@@ -92,7 +95,7 @@ function renderNow() {
   const y = S.fc(365), again = S.sim.touch(cur.low);
   $('story').innerHTML = `Its lowest point since then was <b>${usd0(cur.low)}</b>, on ${date(cur.lowDate)}. If the usual four-year pattern holds, it could be <mark>around ${usd(y.mid)} in a year</mark>.`;
   $('info').innerHTML = `<p>After its last three record highs, Bitcoin hit bottom ${Math.min(...done)} to ${Math.max(...done)} days later. Today is day ${day}, so ${late ? 'if the pattern holds, the bottom should already be behind us' : 'the usual time for the bottom has not passed yet'}.</p><p>That is not certain. There is a ${pct(again)} chance that Bitcoin drops below ${usd0(cur.low)} at some point in the next six months.</p>`;
-  $('kpis').innerHTML = [['Chance it is higher in a year', pct(y.up), `Best guess ${usd(y.mid)}`], ['Chance of a new low', pct(again), `Under ${usd0(cur.low)} within six months`]].map(k => `<div><dt>${k[0]}</dt><dd>${k[1]}<small>${k[2]}</small></dd></div>`).join('');
+  $('kpis').innerHTML = [['Chance of a rise', y.up, `A year from now. Best guess ${usd(y.mid)}`], ['Chance of a new low', again, `Within six months, under ${usd0(cur.low)}`]].map(k => `<div><dt>${k[0]}</dt><dd><span class="ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="v" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${k[1] * 100} 100"/></svg><b>${pct(k[1])}</b></span><small>${k[2]}</small></dd></div>`).join('');
   renderPrice();
 }
 // ---------- calculator: always priced now, always dated today ----------
@@ -160,6 +163,8 @@ function renderForecast() {
   const f = [30, 90, 180, 365].map(S.fc), y = f[3], bt = BT.rows.at(-1);
   $('fcTitle').textContent = `The pattern points ${y.mu > 0 ? 'up' : 'down'} over the next year, but the range is huge`;
   $('fcSum').innerHTML = `Our best guess is <b>${usd(y.mid)}</b> a year from now, but <mark>treat it as a rough direction, not a target</mark>.`;
+  const pos = v => Math.log(v / y.lo80) / Math.log(y.hi80 / y.lo80) * 100;
+  $('fcSpan').innerHTML = `<p class="best" style="left:${pos(y.mid)}%">Best guess<b>${usd(y.mid)}</b></p><div class="track"><i class="all"></i><b class="now" style="left:${Math.max(0, Math.min(100, pos(S.price)))}%"></b><b style="left:${pos(y.mid)}%"></b></div><div class="ends"><span>If it goes badly<b>${usd(y.lo80)}</b></span><span class="dot">Today</span><span>If it goes well<b>${usd(y.hi80)}</b></span></div><p class="note">Where Bitcoin could be a year from now. There is about an 8 in 10 chance it lands between the two ends.</p>`;
   $('fcStrip').innerHTML = [['Best guess in a year', usd(y.mid), `${sgn(y.mid / S.price - 1)} from today`], ['Likely range', `${short(+y.lo80.toPrecision(2))} to ${short(+y.hi80.toPrecision(2))}`, 'about an 8 in 10 chance it lands here'], ['Next record high', monthYear(S.next.date), 'if the four-year pattern repeats']].map(x => `<div><small>${x[0]}</small><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
   $('fcSub').textContent = `A halving is when the supply of new Bitcoin is cut in half, about every four years. This forecast looks at what Bitcoin did at the same point after earlier halvings, then assumes half of that move. Tested on ${bt.n} past dates, it got the direction a year later right ${pct(bt.models.cycle.hit)} of the time. Always saying “up” was right ${pct(bt.up)} of the time. Those dates overlap and cover only about two and a half cycles, so do not lean on it too hard.`;
   table('fc', ['By', 'Best guess', 'Even odds it lands in', '8 in 10 chance it lands in', 'Chance it is higher than today'], f.map(q => ({ on: q.h === 365, cells: [`${date(S.today + q.h * DAY)}<small>${q.h} days</small>`, `${usd(q.mid)}<small>${sgn(q.mid / S.price - 1)}</small>`, `${usd(q.lo50)} to ${usd(q.hi50)}`, `${usd(q.lo80)} to ${usd(q.hi80)}`, pct(q.up)] })));
@@ -213,6 +218,7 @@ function renderDrivers() {
   rows.push({ group: 'Politics', name: 'Congress Bitcoin purchases', read: `${pct(Math.abs(W.congress.now))} ${W.congress.now < 0 ? 'loss' : 'gain'} so far`, lean: 0, why: `${W.congress.under} of ${W.congress.n} purchases are at a loss. ${W.congress.people} members are too few to tell us anything.` });
   const up = rows.filter(r => r.lean > 0).length, dn = rows.filter(r => r.lean < 0).length;
   $('drTitle').textContent = `${up} signs point up, ${dn} point down, and ${rows.length - up - dn} say little`;
+  $('tally').innerHTML = [['up', '▲', up, 'point up'], ['none', '', rows.length - up - dn, 'say little'], ['dn', '▼', dn, 'point down']].filter(x => x[2]).map(([c, i, n, t]) => `<div class="${c}" style="flex:${n}"><b>${i} ${n}</b><small>${t}</small></div>`).join('');
   rows.sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean) || b.lean - a.lean);
   const plain = { 'Time since the last halving': 'Days since the last halving', 'Price vs. its 200-day average': 'Price against its last 200 days', 'Price vs. its 200-week average': 'Price against its last four years', 'Price change over 90 days': 'Price change in three months', 'Bought or sold too fast? (RSI)': 'Bought or sold too fast?', 'How wild the price swings are': 'How wild the price swings are', 'Price vs. its long-run growth path': 'Price against its long-run path', 'Price vs. what holders paid (MVRV)': 'Price against what owners paid', 'Fear and Greed index': 'How greedy people are (0 to 100)' };
   const side = (v, cls, title) => { const l = rows.filter(r => r.lean === v); return `<div><h3 class="${cls}">${title}</h3>${l.length ? `<ul class="picks">${l.map(r => `<li><b>${plain[r.name] || r.name}</b> <span>${r.read.replace('<small>', ' <small>')}</span></li>`).join('')}</ul>` : '<p>None right now.</p>'}</div>`; };
@@ -227,6 +233,9 @@ const ZONES = { green: ['Green', 'leans buy', 'g'], yellow: ['Yellow', 'wait', '
 function renderZone() {
   const { score, zone, parts } = S.zone, [name, act, cls] = ZONES[zone], W = m.ZONE.weights, now = Math.round(score), R = Z.record[zone], F = S.F[S.i], edge = Math.min(Math.abs(score - m.ZONE.green), Math.abs(score - m.ZONE.red));
   $('zone').className = 'zone ' + cls;
+  // simple view: a dial. Half a circle holds the 100 points, red on the left and green on the right.
+  const pt = (v, rad) => { const t = Math.PI * (1 - v / 100); return `${(120 + rad * Math.cos(t)).toFixed(1)} ${(118 - rad * Math.sin(t)).toFixed(1)}`; }, arc = (from, to, c) => `<path d="M${pt(from, 98)}A98 98 0 0 1 ${pt(to, 98)}" stroke="var(--${c})"/>`;
+  $('dial').innerHTML = `<svg viewBox="0 0 240 132" role="img" aria-label="${name} zone, ${act}. Score ${now} out of 100.">${arc(0, m.ZONE.red - .7, 'zr')}${arc(m.ZONE.red + .7, m.ZONE.green - .7, 'zy')}${arc(m.ZONE.green + .7, 100, 'zg')}<path class="needle" d="M120 118L${pt(score, 76)}"/><circle cx="120" cy="118" r="9"/></svg><div class="dends"><span>Sell</span><span>Buy</span></div><p><b>${act[0].toUpperCase() + act.slice(1)}</b><span>${name} zone, ${now} of 100${edge < 5 ? ', but close to the limit' : ''}</span></p>`;
   $('zName').innerHTML = `<b>${name} zone:</b> ${act}`;
   const pts = k => Math.round(parts[k] * W[k] * 50), say = { cycle: ['the four-year cycle', 'the four-year cycle'], value: ['a cheap price', 'an expensive price'], trend: ['a rising trend', 'a falling trend'], economy: ['the economy', 'the economy'] };
   const pro = Object.keys(say).filter(k => pts(k) > 0).map(k => say[k][0]), con = Object.keys(say).filter(k => pts(k) < 0).map(k => say[k][1]), next = zone !== 'yellow' ? 'yellow' : score > 50 ? 'green' : 'red';
@@ -422,12 +431,17 @@ const menu = open => { $('opts').classList.toggle('open', open); $('optBtn').set
 $('themes').onclick = e => { const c = e.target.closest('button')?.dataset.set; if (!c) return; setTheme(c); menu(false); try { localStorage.setItem('color', c); } catch { /* storage blocked: the choice lasts for this visit */ } };
 $('optBtn').onclick = () => menu(!$('opts').classList.contains('open'));
 setTheme(document.documentElement.dataset.color || 'yellow');
-// Simple keeps every drop-down closed, full details opens them all. Each one can still be opened or closed by itself.
-function setView(on) {
-  full = on; for (const d of document.querySelectorAll('main details')) d.open = on;
-  for (const b of document.querySelectorAll('.view button')) b.setAttribute('aria-pressed', (b.dataset.v === 'full') === on);
+// Simple shows pictures and numbers only, medium adds the words with the details folded away, detailed opens everything.
+function setLevel(level) {
+  const y = here && here !== links[0] ? $(here.hash.slice(1)) : null;
+  document.documentElement.dataset.level = level; full = level === 'detailed';
+  for (const d of document.querySelectorAll('main details')) d.open = full;
+  for (const b of document.querySelectorAll('.view button')) b.setAttribute('aria-pressed', b.dataset.v === level);
+  if (y) y.scrollIntoView({ behavior: 'instant' }); // stay at the same section when the page gets longer or shorter
 }
-for (const el of document.querySelectorAll('.view')) el.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; setView(v === 'full'); try { localStorage.setItem('view', v); } catch { /* the choice lasts for this visit */ } };
+const pick = level => { setLevel(level); try { localStorage.setItem('level', level); } catch { /* the choice lasts for this visit */ } };
+for (const el of document.querySelectorAll('.view')) el.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) pick(v); };
+document.querySelector('.next button').onclick = () => { pick('medium'); scrollTo(0, 0); };
 const info = open => { $('info').hidden = !open; $('infoBtn').setAttribute('aria-expanded', open); };
 $('infoBtn').onclick = () => info($('info').hidden);
 document.addEventListener('click', e => { if (!e.target.closest('#info, #infoBtn')) info(false); if (!e.target.closest('.pick')) menu(false); });
@@ -439,32 +453,23 @@ function onScroll() {
   const edge = bar.offsetHeight, below = id => $(id).getBoundingClientRect().bottom > edge;
   document.body.classList.toggle('past', !below('price'));
   $('toTop').hidden = below('main');
-  const now = links.filter(a => a.offsetParent).filter(a => $(a.hash.slice(1)).getBoundingClientRect().top <= edge + 80).at(-1) || links[0];
+  const end = scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4; // at the very bottom the last section counts, however short it is
+  const now = links.filter(a => $(a.hash.slice(1)).offsetParent && $(a.hash.slice(1)).getBoundingClientRect().top <= (end ? innerHeight : edge + 80)).at(-1) || links[0];
   if (now === here) return;
+  for (const a of $('tabs').children) a.dataset.tab === now.dataset.tab ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
   here?.removeAttribute('aria-current'); (here = now).setAttribute('aria-current', 'true');
   $('nav').scrollLeft = now.offsetLeft - ($('nav').clientWidth - now.offsetWidth) / 2;
 }
-// On phones the page works like an app: the bottom menu shows one screen at a time (the style sheet hides the others).
-const phone = matchMedia('(max-width:760px)');
-function goTo(id) {
-  const s = $(id)?.closest('section[data-tab]'); if (!s) return;
-  document.body.dataset.tab = s.dataset.tab;
-  for (const a of $('tabs').children) a.dataset.tab === s.dataset.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  if (phone.matches) document.querySelector(`section[data-tab=${s.dataset.tab}]`) === s ? scrollTo(0, 0) : s.scrollIntoView();
-  onScroll();
-}
-document.addEventListener('click', e => {
-  const id = e.target.closest('a[href^="#"]')?.hash.slice(1); if (!id || !phone.matches) return;
-  e.preventDefault(); menu(false); if (location.hash !== '#' + id) history.pushState(null, '', '#' + id); goTo(id);
-});
+// The bottom menu on phones and the top menu on larger screens are plain links, so the browser does the scrolling.
+document.addEventListener('click', e => { if (e.target.closest('.tabs a')) menu(false); });
 // The "Not financial advice" pop-up. It gets its own step in the history, so the phone's back button closes it.
 const about = $('about'); let aboutStep = false;
 document.addEventListener('click', e => { if (!e.target.closest('[data-about]')) return; menu(false); aboutStep = true; history.pushState(null, ''); about.showModal(); about.querySelector('.abody').scrollTop = 0; });
 $('aboutX').onclick = () => about.close();
 about.onclick = e => { if (e.target === about) about.close(); }; // a click beside the box
 about.onclose = () => { if (aboutStep) history.back(); };
-$('aboutMore').onclick = e => { e.preventDefault(); e.stopPropagation(); aboutStep = false; history.replaceState(null, '', '#method'); about.close(); goTo('method'); if (!phone.matches) $('method').scrollIntoView(); };
-addEventListener('popstate', () => { if (aboutStep) { aboutStep = false; about.close(); } else goTo(location.hash.slice(1) || 'now'); });
+$('aboutMore').onclick = e => { e.preventDefault(); e.stopPropagation(); aboutStep = false; history.replaceState(null, '', '#method'); about.close(); if (!$('method').offsetParent) pick('medium'); $('method').scrollIntoView(); };
+addEventListener('popstate', () => { if (aboutStep) { aboutStep = false; about.close(); } });
 addEventListener('scroll', onScroll, { passive: true });
 $('toTop').onclick = () => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('infoBtn').focus({ preventScroll: true }); };
 // Join the last words of longer texts so that no line ends up holding a single word.
@@ -477,7 +482,7 @@ function tidy() {
 }
 new MutationObserver(tidy).observe(document.querySelector('main'), { childList: true, subtree: true });
 
-compute(); renderTrades(); renderSources(); setStatus(); setView(full); tidy(); goTo(location.hash.slice(1) || 'now'); onScroll();
+compute(); renderTrades(); renderSources(); setStatus(); setLevel(document.documentElement.dataset.level); tidy(); onScroll(); if (location.hash) $(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
 try {
   if (!(await api('status')).ok) throw 0;
   live.on = true; setStatus();
