@@ -457,7 +457,14 @@ document.addEventListener('click', e => {
   const id = e.target.closest('a[href^="#"]')?.hash.slice(1); if (!id || !phone.matches) return;
   e.preventDefault(); menu(false); if (location.hash !== '#' + id) history.pushState(null, '', '#' + id); goTo(id);
 });
-addEventListener('popstate', () => goTo(location.hash.slice(1) || 'now'));
+// The "Not financial advice" pop-up. It gets its own step in the history, so the phone's back button closes it.
+const about = $('about'); let aboutStep = false;
+document.addEventListener('click', e => { if (!e.target.closest('[data-about]')) return; menu(false); aboutStep = true; history.pushState(null, ''); about.showModal(); about.querySelector('.abody').scrollTop = 0; });
+$('aboutX').onclick = () => about.close();
+about.onclick = e => { if (e.target === about) about.close(); }; // a click beside the box
+about.onclose = () => { if (aboutStep) history.back(); };
+$('aboutMore').onclick = e => { e.preventDefault(); e.stopPropagation(); aboutStep = false; history.replaceState(null, '', '#method'); about.close(); goTo('method'); if (!phone.matches) $('method').scrollIntoView(); };
+addEventListener('popstate', () => { if (aboutStep) { aboutStep = false; about.close(); } else goTo(location.hash.slice(1) || 'now'); });
 addEventListener('scroll', onScroll, { passive: true });
 $('toTop').onclick = () => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('infoBtn').focus({ preventScroll: true }); };
 // Join the last words of longer texts so that no line ends up holding a single word.
