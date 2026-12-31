@@ -9,6 +9,11 @@ const pct = (x, d = 0) => num(x * 100, d) + '%';
 const sgn = (x, d = 0) => (+(x * 100).toFixed(d) > 0 ? '+' : '') + pct(x, d);
 const date = (t, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
 const monthYear = t => date(t, { month: 'long', year: 'numeric' });
+const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+let full = false; try { full = localStorage.getItem('view') === 'full'; } catch { /* storage blocked: start simple */ }
+// Lists that are redrawn with live data keep what the reader opened or closed.
+const isOpen = (box, k) => { const d = $(box).querySelector(`[data-k="${k}"]`); return (d ? d.open : full) ? ' open' : ''; };
+const bar3 = (name, share, value, on) => `<div class="bar${on ? ' on' : ''}"><span>${name}</span><i style="width:${share * 100}%"></i><span>${value}</span></div>`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // ---------- charts ----------
@@ -85,9 +90,9 @@ function renderNow() {
   const { cur, day, drop, cycles } = S, done = cycles.filter(c => !c.open && c.name !== '2011').map(c => c.days), late = day > Math.max(...done);
   $('finding').textContent = drop >= 0 ? 'Bitcoin is above its 2025 record high' : `Bitcoin is ${pct(-drop)} below its record high`;
   const y = S.fc(365), again = S.sim.touch(cur.low);
-  $('story').textContent = `Its lowest daily close since then was ${usd0(cur.low)}, on ${date(cur.lowDate)}. If the four-year pattern holds, it would be around ${usd(y.mid)} in a year.`;
+  $('story').innerHTML = `Its lowest point since then was <b>${usd0(cur.low)}</b>, on ${date(cur.lowDate)}. If the usual four-year pattern holds, it could be <mark>around ${usd(y.mid)} in a year</mark>.`;
   $('info').innerHTML = `<p>After its last three record highs, Bitcoin hit bottom ${Math.min(...done)} to ${Math.max(...done)} days later. Today is day ${day}, so ${late ? 'if the pattern holds, the bottom should already be behind us' : 'the usual time for the bottom has not passed yet'}.</p><p>That is not certain. There is a ${pct(again)} chance that Bitcoin drops below ${usd0(cur.low)} at some point in the next six months.</p>`;
-  $('kpis').innerHTML = [['Below the record high', pct(-drop), `It was ${usd0(cur.top)} on ${date(cur.topDate)}`], ['Days since the record high', day, `Earlier bottoms came on day ${done.join(', ')}`], ['Chance it is higher in a year', pct(y.up), `Middle guess ${usd(y.mid)}`], ['Chance it falls below its recent low', pct(again), `Under ${usd0(cur.low)} within six months`]].map(k => `<div><dt>${k[0]}</dt><dd>${k[1]}<small>${k[2]}</small></dd></div>`).join('');
+  $('kpis').innerHTML = [['Chance it is higher in a year', pct(y.up), `Best guess ${usd(y.mid)}`], ['Chance of a new low', pct(again), `Under ${usd0(cur.low)} within six months`]].map(k => `<div><dt>${k[0]}</dt><dd>${k[1]}<small>${k[2]}</small></dd></div>`).join('');
   renderPrice();
 }
 // ---------- calculator: always priced now, always dated today ----------
@@ -97,10 +102,10 @@ function renderCalc() {
   const day = o => new Date().toLocaleDateString('en-GB', o);
   $('calcDay').innerHTML = `<span class="tod">today, </span><span class="long">${day({ day: 'numeric', month: 'long', year: 'numeric' })}</span><span class="short">${day({ day: 'numeric', month: 'short' })}</span>`;
   $('ans').textContent = q ? `It could be worth about ${money(N.price)} at the next record high, around ${monthYear(N.date)}` : 'Enter an amount to see the estimate';
-  $('ansSub').textContent = q ? `${inUsd ? `${usd0(q)} buys ${hold} Bitcoin at ${usd0(price)}` : `${hold} Bitcoin costs ${usd0(now)}`}${live.price ? '' : ` (price from ${date(Date.parse(snap.asOf), { day: 'numeric', month: 'long' })})`}. That would be ${(N.price / price).toFixed(1)} times your money, if the four-year pattern repeats with smaller gains each time, as it has so far.` : '';
-  const rows = [['Today', price, usd0(now)], ['In a year, middle guess', y.mid * k, money(y.mid * k)], ['In a year, if it goes badly', y.lo80 * k, money(y.lo80 * k)], ['Back at the 2025 record', S.cur.top, money(S.cur.top)], [`Next record, ${monthYear(N.date)}`, N.price, `${money(N.lo)} to ${money(N.hi)}`, 1], ['After the drop that usually follows', N.price * (1 + S.after), money(N.price * (1 + S.after))]], top = Math.max(...rows.map(r => r[1]));
+  $('ansSub').innerHTML = q ? `That is <b>${(N.price / price).toFixed(1)} times your money</b>, but only if the four-year pattern repeats. If it goes badly, it could be worth <b>${money(y.lo80 * k)}</b> in a year.` : '';
+  const rows = [['Today', price, usd0(now)], ['In a year, best guess', y.mid * k, money(y.mid * k)], ['In a year, if it goes badly', y.lo80 * k, money(y.lo80 * k)], ['Back at the 2025 record', S.cur.top, money(S.cur.top)], [`Next record, ${monthYear(N.date)}`, N.price, `${money(N.lo)} to ${money(N.hi)}`, 1], ['After the drop that usually follows', N.price * (1 + S.after), money(N.price * (1 + S.after))]], top = Math.max(...rows.map(r => r[1]));
   $('cases').innerHTML = q ? rows.map(r => `<div class="bar${r[3] ? ' on' : ''}"><span>${r[0]}</span><i style="width:${r[1] / top * 100}%"></i><span>${r[2]}</span></div>`).join('') : '';
-  $('calcNote').textContent = `Not financial advice. This only works if the four-year pattern repeats, and there have been just four cycles so far. Going by Bitcoin’s normal ups and downs alone, the chance of getting back to its 2025 record by then is about ${pct(chance)}. “If it goes badly” is a price it has about a 1 in 10 chance of ending below. Fees and tax are not included.`;
+  $('calcNote').textContent = `${q ? `${inUsd ? `${usd0(q)} buys ${hold} Bitcoin at ${usd0(price)}` : `${hold} Bitcoin costs ${usd0(now)}`}${live.price ? '' : ` (price from ${date(Date.parse(snap.asOf), { day: 'numeric', month: 'long' })})`}. ` : ''}This only works if the four-year pattern repeats, and there have been just four cycles so far. Going by Bitcoin’s normal ups and downs alone, the chance of getting back to its 2025 record by then is about ${pct(chance)}. “If it goes badly” is a price it has about a 1 in 10 chance of ending below. Fees and tax are not included.`;
 }
 $('qty').oninput = renderCalc;
 $('unit').onchange = () => { const x = live.price ?? S.price, q = +$('qty').value || 0; $('qty').value = $('unit').value === 'usd' ? Math.round(q * x) : +(q / x).toPrecision(4); renderCalc(); };
@@ -127,16 +132,18 @@ function renderMain() {
   show($('main'), () => lines($('main'), {
     x: [pts[0][0], end], y: [lo * .82, hi * 1.12], log: true, yt, yf: short, xt, xf: t => n < 500 ? date(t, { month: 'short', year: '2-digit' }) : new Date(t).getUTCFullYear(),
     areas, series, dots, right: 14, marks: m.HALVINGS.map(h => ({ x: m.utc(h), label: 'Halving' })),
-    tip: t => { if (t <= S.today) { const k = Math.round((t - start) / DAY); return `${date(t)}\n${usd0(p[k])}`; } const h = Math.max(1, Math.round((t - S.today) / DAY)), f = S.fc(h); return `${date(t)} (forecast)\nMiddle guess ${usd(f.mid)}\nEven odds: ${usd(f.lo50)} to ${usd(f.hi50)}\n8 in 10 chance: ${usd(f.lo80)} to ${usd(f.hi80)}`; },
+    tip: t => { if (t <= S.today) { const k = Math.round((t - start) / DAY); return `${date(t)}\n${usd0(p[k])}`; } const h = Math.max(1, Math.round((t - S.today) / DAY)), f = S.fc(h); return `${date(t)} (forecast)\nBest guess ${usd(f.mid)}\nEven odds: ${usd(f.lo50)} to ${usd(f.hi50)}\n8 in 10 chance: ${usd(f.lo80)} to ${usd(f.hi80)}`; },
   }));
-  $('mainNote').textContent = `The dashed line is the middle guess for the next year. Bitcoin has about even odds of staying in the darker shading, and about an 8 in 10 chance of staying in the lighter one. A year from now, that wide range runs from ${usd(last.lo80)} to ${usd(last.hi80)}. The price scale grows in multiples, so small early prices stay visible.${$('trend').checked ? ` Blue shows Bitcoin’s long-run growth path. Compared with that path, today’s price is lower than on ${pct(1 - m.rankPct(S.pl.resid, S.pl.resid.at(-1)))} of days since 2010.` : ''}`;
+  $('mainSay').innerHTML = `The dashed line is our best guess for the next year. <b>There is about an 8 in 10 chance that the real price ends up in the shading</b>, from ${usd(last.lo80)} to ${usd(last.hi80)}.`;
+  $('mainNote').textContent = `Bitcoin has about even odds of staying in the darker shading, and about an 8 in 10 chance of staying in the lighter one. A year from now, that wide range runs from ${usd(last.lo80)} to ${usd(last.hi80)}. The price scale grows in multiples, so small early prices stay visible.${$('trend').checked ? ` Blue shows Bitcoin’s long-run growth path. Compared with that path, today’s price is lower than on ${pct(1 - m.rankPct(S.pl.resid, S.pl.resid.at(-1)))} of days since 2010.` : ''}`;
 }
 $('trend').onchange = renderMain;
 
 function renderCycle() {
   const cs = S.cycles.slice(1), cur = S.cur, colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--acc)'], N = 760;
   $('cycleTitle').textContent = 'Each drop has been smaller than the one before';
-  $('cycleSub').textContent = `From record high to bottom, Bitcoin fell ${cs.slice(0, -1).map(c => pct(-c.drop)).join(', ')} and, so far this time, ${pct(-cur.drop)}. Each line starts on the day of a record high, so you can compare this cycle with the earlier ones.`;
+  $('cycleSub').innerHTML = `After every record high, Bitcoin has crashed. But <mark>each crash was a bit smaller than the last</mark>. This time it has fallen ${pct(-cur.drop)} at worst, so far.`;
+  $('drops').innerHTML = cs.map(c => bar3(`${c.name} crash`, -c.drop, pct(-c.drop), c.open)).join('');
   const series = cs.map((c, k) => { const pts = []; for (let d = 0; d <= N && c.hi + d <= S.i; d += 3) pts.push([d, p[c.hi + d] / c.top - 1]); if (c.open) pts.push([S.day, S.drop]); return { pts, color: colors[k], w: c.open ? 3 : 2, name: c.name }; });
   $('ddKey').innerHTML = cs.map((c, k) => `<span><i style="background:${colors[k]}"></i>${c.name} high: fell ${pct(-c.drop)} in ${c.days} days</span>`).join('');
   show($('dd'), () => lines($('dd'), {
@@ -152,8 +159,10 @@ function renderCycle() {
 function renderForecast() {
   const f = [30, 90, 180, 365].map(S.fc), y = f[3], bt = BT.rows.at(-1);
   $('fcTitle').textContent = `The pattern points ${y.mu > 0 ? 'up' : 'down'} over the next year, but the range is huge`;
+  $('fcSum').innerHTML = `Our best guess is <b>${usd(y.mid)}</b> a year from now, but <mark>treat it as a rough direction, not a target</mark>.`;
+  $('fcStrip').innerHTML = [['Best guess in a year', usd(y.mid), `${sgn(y.mid / S.price - 1)} from today`], ['Likely range', `${short(+y.lo80.toPrecision(2))} to ${short(+y.hi80.toPrecision(2))}`, 'about an 8 in 10 chance it lands here'], ['Next record high', monthYear(S.next.date), 'if the four-year pattern repeats']].map(x => `<div><small>${x[0]}</small><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
   $('fcSub').textContent = `A halving is when the supply of new Bitcoin is cut in half, about every four years. This forecast looks at what Bitcoin did at the same point after earlier halvings, then assumes half of that move. Tested on ${bt.n} past dates, it got the direction a year later right ${pct(bt.models.cycle.hit)} of the time. Always saying “up” was right ${pct(bt.up)} of the time. Those dates overlap and cover only about two and a half cycles, so do not lean on it too hard.`;
-  table('fc', ['By', 'Middle guess', 'Even odds it lands in', '8 in 10 chance it lands in', 'Chance it is higher than today'], f.map(q => ({ on: q.h === 365, cells: [`${date(S.today + q.h * DAY)}<small>${q.h} days</small>`, `${usd(q.mid)}<small>${sgn(q.mid / S.price - 1)}</small>`, `${usd(q.lo50)} to ${usd(q.hi50)}`, `${usd(q.lo80)} to ${usd(q.hi80)}`, pct(q.up)] })));
+  table('fc', ['By', 'Best guess', 'Even odds it lands in', '8 in 10 chance it lands in', 'Chance it is higher than today'], f.map(q => ({ on: q.h === 365, cells: [`${date(S.today + q.h * DAY)}<small>${q.h} days</small>`, `${usd(q.mid)}<small>${sgn(q.mid / S.price - 1)}</small>`, `${usd(q.lo50)} to ${usd(q.hi50)}`, `${usd(q.lo80)} to ${usd(q.hi80)}`, pct(q.up)] })));
   const L = [[-.65, 'The 65% rule'], [S.target, 'In line with past drops'], [-.767, 'Like 2021 to 2022'], [-.838, 'Like 2017 to 2018']];
   $('ladder').innerHTML = L.map(([d, n]) => { const v = S.cur.top * (1 + d), t = v >= S.price ? 1 : S.sim.touch(v); return `<div class="bar${d === -.65 ? ' on' : ''}"><span>${usd(v)}<br><small>${n}, ${pct(-d)}</small></span><i style="width:${Math.max(1, t * 100)}%"></i><span>${pct(t)}</span></div>`; }).join('') + '<p class="note">The chance that Bitcoin touches each price in the next six months, based on 3,000 simulated futures.</p>';
   const N = S.next;
@@ -205,6 +214,9 @@ function renderDrivers() {
   const up = rows.filter(r => r.lean > 0).length, dn = rows.filter(r => r.lean < 0).length;
   $('drTitle').textContent = `${up} signs point up, ${dn} point down, and ${rows.length - up - dn} say little`;
   rows.sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean) || b.lean - a.lean);
+  const plain = { 'Time since the last halving': 'Days since the last halving', 'Price vs. its 200-day average': 'Price against its last 200 days', 'Price vs. its 200-week average': 'Price against its last four years', 'Price change over 90 days': 'Price change in three months', 'Bought or sold too fast? (RSI)': 'Bought or sold too fast?', 'How wild the price swings are': 'How wild the price swings are', 'Price vs. its long-run growth path': 'Price against its long-run path', 'Price vs. what holders paid (MVRV)': 'Price against what owners paid', 'Fear and Greed index': 'How greedy people are (0 to 100)' };
+  const side = (v, cls, title) => { const l = rows.filter(r => r.lean === v); return `<div><h3 class="${cls}">${title}</h3>${l.length ? `<ul class="picks">${l.map(r => `<li><b>${plain[r.name] || r.name}</b> <span>${r.read.replace('<small>', ' <small>')}</span></li>`).join('')}</ul>` : '<p>None right now.</p>'}</div>`; };
+  $('drSum').innerHTML = side(1, 'up', '▲ Pointing up') + side(-1, 'down', '▼ Pointing down');
   table('dr', ['Sign', 'Points', 'Right now', 'What the past shows'], rows.map(r => [`${r.name}<small>${r.group}</small>`, r.lean > 0 ? '<span class="up">▲ Up</span>' : r.lean < 0 ? '<span class="down">▼ Down</span>' : '<span class="flat">Neutral</span>', r.read, r.why]), 4);
   $('drNote').textContent = 'Several of these measure almost the same thing: how far the price is from its averages. So do not count them as separate votes. Mixing them into one formula did worse in testing than the halving pattern alone. The zone score at the top uses only the few with the best record, and gives the halving pattern half of the weight.';
   S.zone = m.zone(p, F, i, start, ms, lead); S.mvrvDate = mv.dates.at(-1);
@@ -216,7 +228,9 @@ function renderZone() {
   const { score, zone, parts } = S.zone, [name, act, cls] = ZONES[zone], W = m.ZONE.weights, now = Math.round(score), R = Z.record[zone], F = S.F[S.i], edge = Math.min(Math.abs(score - m.ZONE.green), Math.abs(score - m.ZONE.red));
   $('zone').className = 'zone ' + cls;
   $('zName').innerHTML = `<b>${name} zone:</b> ${act}`;
-  $('zSay').textContent = `Score ${now} of 100. ${edge < 5 ? `That is close to the limit, so the color can change soon. ` : ''}Since 2016 this zone came up in ${R.periods} separate periods, and Bitcoin was higher a year later in ${pct(R.h365.up)} of those weeks. For any week, that is ${pct(Z.all.h365.up)}.`;
+  const pts = k => Math.round(parts[k] * W[k] * 50), say = { cycle: ['the four-year cycle', 'the four-year cycle'], value: ['a cheap price', 'an expensive price'], trend: ['a rising trend', 'a falling trend'], economy: ['the economy', 'the economy'] };
+  const pro = Object.keys(say).filter(k => pts(k) > 0).map(k => say[k][0]), con = Object.keys(say).filter(k => pts(k) < 0).map(k => say[k][1]), next = zone !== 'yellow' ? 'yellow' : score > 50 ? 'green' : 'red';
+  $('zSay').innerHTML = `<b>Score ${now} of 100${edge < 5 ? `, close to ${next}, so it can change soon` : ''}.</b> ${pro.length ? `Good: ${and(pro)}. ` : ''}${con.length ? `Bad: ${and(con)}. ` : ''}<mark>There is still a ${pct(S.sim.touch(S.cur.low))} chance of a new low</mark> within six months.`;
   $('zMark').style.left = score + '%'; $('zMeter').setAttribute('aria-label', `Score ${now} out of 100, ${name.toLowerCase()} zone. Red up to ${m.ZONE.red}, green from ${m.ZONE.green}.`);
   const vs = x => `${pct(Math.abs(Math.exp(x) - 1))} ${x < 0 ? 'below' : 'above'}`, econ = Object.entries(m.economyLeans(S.lead)).filter(x => x[1]);
   const names = { dxy: 'the dollar', spx: 'the S&P 500', us10y: 'US interest rates', vix: 'stock market fear', gold: 'gold', oil: 'oil' }, list = econ.map(([k, l]) => `${names[k]} (${l > 0 ? 'helps' : 'hurts'})`).join(', ');
@@ -227,7 +241,7 @@ function renderZone() {
     economy: ['Economy', list ? list[0].toUpperCase() + list.slice(1) : 'No clear signal'],
   };
   $('zParts').innerHTML = Object.entries(info).map(([k, [n, read]]) => { const v = Math.round(parts[k] * W[k] * 50), most = Math.round(W[k] * 500) / 10; return `<div><span>${n}</span><b class="${v > 0 ? 'zg' : v < 0 ? 'zr' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}<small> of ${Math.round(most)} points</small></b><small>${esc(read)}</small></div>`; }).join('');
-  $('zNote').textContent = `The score starts at 50, and each part adds or takes away points. It looks 6 to 12 months ahead and says nothing about the coming weeks. There is still a ${pct(S.sim.touch(S.cur.low))} chance of a new low within six months.`;
+  $('zNote').innerHTML = `The score starts at 50, and each part adds or takes away points. It looks 6 to 12 months ahead and says nothing about the coming weeks. Since 2016 this zone came up in ${R.periods} separate periods, and Bitcoin was higher a year later in ${pct(R.h365.up)} of those weeks. For any week, that is ${pct(Z.all.h365.up)}. <a href="#zones">See how the zones did in the past</a>`;
   const bad = live.on && live.ready ? [!live.daily && 'the Bitcoin price history', stale('markets', ['spx', 'dxy']) && 'the stock and dollar prices', stale('chain', ['mvrv']) && 'what holders paid'].filter(Boolean) : [];
   $('zAge').textContent = live.failed ? `Worked out from stored data of ${date(Date.parse(snap.asOf))}, because live data is not available here.` : !live.ready ? 'Updating with live data…'
     : `Worked out at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} from live data. It is worked out again each time you load the page, and every few minutes while it is open. What holders paid is published once a day, latest ${date(m.utc(S.mvrvDate), { day: 'numeric', month: 'short' })}.${bad.length ? ` Not answering just now, so older data is used: ${bad.join(', ')}.` : ''}`;
@@ -248,6 +262,8 @@ function renderZoneChart() {
 }
 {
   const r = Z.record, n = x => Math.round(x), chg = x => sgn(x);
+  $('zSum').innerHTML = `Partly. Green was a good time to buy in the past. But <mark>it is not proven that trading on the colors beats simply holding</mark>, so use them as a hint, not a rule.`;
+  $('zBars').innerHTML = [...Object.keys(ZONES).map(z => `<div class="${ZONES[z][2]}">${bar3(`Bought in ${z}`, r[z].h365.up, pct(r[z].h365.up))}</div>`), bar3('Bought any week', Z.all.h365.up, pct(Z.all.h365.up))].join('');
   $('zSub').textContent = `The same rules were replayed week by week from ${monthYear(m.utc(Z.from))} to ${monthYear(m.utc(Z.to))}, using only what was known at the time. The three zones did behave differently, but the rules were chosen by someone who already knew this history, so expect less from them in the future.`;
   table('zRec', ['Zone', 'Weeks', 'Separate periods', 'Higher 6 months later', 'Typical change', 'Higher 1 year later', 'Typical change'], [...Object.keys(ZONES).map(z => [`<span class="tag ${ZONES[z][2]}">${ZONES[z][0]}</span>`, r[z].weeks, r[z].periods, pct(r[z].h180.up), chg(r[z].h180.median), pct(r[z].h365.up), chg(r[z].h365.median)]), ['Any week', Z.scores.length, '', pct(Z.all.h180.up), chg(Z.all.h180.median), pct(Z.all.h365.up), chg(Z.all.h365.median)]]);
   const deep = Z.dips.reduce((a, b) => b.dip < a.dip ? b : a);
@@ -262,22 +278,24 @@ function renderZoneChart() {
 function renderStrip() {
   const q = live.markets, names = { spx: 'S&P 500', spxFut: 'S&P 500 futures', ndx: 'Nasdaq', dxy: 'US dollar index', us10y: 'US 10-year interest rate', vix: 'Stock market fear (VIX)', gold: 'Gold', oil: 'Brent oil', eth: 'Ether', ibit: 'BlackRock ETF (IBIT)', mstr: 'Strategy (MSTR)' };
   const f = v => v.toLocaleString('en-US', { maximumFractionDigits: v > 1000 ? 0 : 2 });
-  const cells = Object.entries(names).map(([k, n]) => {
+  const main = ['spx', 'dxy', 'us10y', 'gold'].filter(k => q?.[k]), cells = [...main, ...Object.keys(names).filter(k => !main.includes(k))].map(k => {
+    const n = names[k];
     const l = q?.[k]; let price, prev, when;
     if (l) { price = l.price; prev = l.prev; when = new Date(l.time).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } else return '';
     const d = prev ? (k === 'us10y' ? price - prev : price / prev - 1) : null;
     return `<div><small>${esc(n)}</small><b>${f(price)}${k === 'us10y' ? '%' : ''}</b><small>${d == null ? '' : `<span class="${d >= 0 ? 'up' : 'down'}">${k === 'us10y' ? (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2) + ' pts' : sgn(d, 1)}</span> `}${esc(when)}</small></div>`;
   });
   if (live.mood?.dvol) cells.push(`<div><small>Expected price swings (DVOL)</small><b>${live.mood.dvol.toFixed(0)}%</b><small>a year, from Deribit options</small></div>`);
-  $('strip').innerHTML = cells.join('');
+  $('strip').innerHTML = cells.slice(0, main.length).join(''); $('strip2').innerHTML = cells.slice(main.length).join('');
 }
 function renderStocks() {
   const st = H.stocks, yr = new Date(S.today + 30 * DAY).getUTCFullYear(), on = (yr - 1) % 4, py = st.pres[on], l = S.lead.spx;
   $('stTitle').textContent = `${yr} is ${py.name === 'Pre-election year' ? 'a pre-election year, historically the best for stocks' : py.name.toLowerCase().replace(/^/, 'an ').replace('an year', 'year').replace('an midterm', 'a midterm')}`;
-  $('stSub').textContent = `Bitcoin and the S&P 500, the 500 biggest US companies, usually move together. When stocks moved 1% in a month, Bitcoin moved about ${l.beta.toFixed(1)}% the same way on average. The worry is that stocks are expensive. They cost ${st.cape.now.toFixed(0)} times their average yearly profit of the last ten years, more than in ${pct(st.cape.pct)} of months since 1881, and the Fed, the US central bank, is raising interest rates.`;
+  $('stSub').innerHTML = `<mark>Bitcoin and US stocks usually move together.</mark> When the S&P 500 (the 500 biggest US companies) moved 1% in a month, Bitcoin moved about ${l.beta.toFixed(1)}%. <b>The worry:</b> stocks are more expensive than in ${pct(st.cape.pct)} of months since 1881, and the US central bank is raising interest rates.`;
   const mx = Math.max(...st.pres.map(x => x.avg));
   $('pres').innerHTML = st.pres.map((x, k) => `<div class="bar${k === on ? ' on' : ''}"><span>${x.name}</span><i style="width:${x.avg / mx * 100}%"></i><span>${sgn(x.avg, 1)}</span></div>`).join('') + `<p class="note">Average change per year, 1950 to 2025, without dividends. Stocks rose in pre-election years ${pct(st.pres[2].up)} of the time.</p>`;
   const qs = st.presQuarter.filter(x => x.y === (on + 1) % 4), qm = Math.max(...qs.map(x => Math.abs(x.avg)));
+  $('pres').lastElementChild.textContent += ` Stocks now cost ${st.cape.now.toFixed(0)} times their average yearly profit of the last ten years.`;
   $('presQh').textContent = `The same, by quarter of ${yr}`;
   $('presQ').innerHTML = qs.map(x => `<div class="bar"><span>${['January to March', 'April to June', 'July to Sept', 'Oct to Dec'][x.q - 1]}</span><i style="width:${Math.max(0, x.avg) / qm * 100}%"></i><span>${sgn(x.avg, 1)}</span></div>`).join('') + `<p class="note">Stocks rose in the first quarter of these years ${pct(qs[0].up)} of the time.</p>`;
   $('presBtc').innerHTML = '<table id="pb"></table><p class="note">Halvings happen in US election years, so Bitcoin’s four-year cycle and the US election cycle run on the same schedule. The data cannot tell us which one matters.</p>';
@@ -304,6 +322,7 @@ function renderWild() {
   const W = S.wild = wildTests(), g = W.congress, C = X.congress, D = X.congressSales, sum = (a, k) => a.reduce((x, r) => x + r[k], 0), mid = r => (r.lo + r.hi) / 2;
   const who = Object.entries([...C, ...D].reduce((o, r) => { (o[r.who] ??= []).push(r); return o; }, {})).map(([name, v]) => { const b = v.filter(r => r.side === 'P'), s = v.filter(r => r.side === 'S'); return { name, r: v[0], b, s, out: b.length && sum(s, 'hi') >= sum(b, 'hi') && p[near(s.at(-1))], last: v.map(r => r.date).sort().at(-1), avg: b.length && sum(b.map(r => ({ m: mid(r) })), 'm') / b.reduce((x, r) => x + mid(r) / p[near(r)], 0) }; }).sort((a, b) => sum(b.b, 'lo') - sum(a.b, 'lo'));
   $('wiTitle').textContent = `Congress is ${pct(Math.abs(g.now))} ${g.now < 0 ? 'down' : 'up'} on its Bitcoin purchases`;
+  $('cgSum').innerHTML = `US politicians must report what they and their close family buy and sell. ${g.people} of them reported buying Bitcoin, at about <b>${usd(g.avg)}</b> on average. <mark>That is too few people to copy.</mark> Best at picking shares since 2025: <b>${esc(X.score[0].who)}</b>. Nancy Pelosi is number ${X.score.findIndex(r => r.who === 'Nancy Pelosi') + 1}.`;
   $('cgStrip').innerHTML = [['Bitcoin purchases', g.n, `by ${g.people} members, ${band(sum(C, 'lo'), sum(C, 'hi'))} in total`], ['Bitcoin sales', D.length, D.length ? `${band(sum(D, 'lo'), sum(D, 'hi'))} in total` : 'none reported'], ['Average price paid', usd(g.avg), `${g.under} of ${g.n} purchases are now at a loss`], ['Six months after buying', sgn(g.r180), `any day in that period: ${sgn(g.any180)}`]].map(x => `<div><small>${x[0]}</small><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
   $('cgText').textContent = `They ${g.r180 > g.any180 ? 'did pick better days than average over six months' : 'did not pick better days than average'}. Most of the money comes from ${who[0].name} and ${who[1].name}, so read this as a few people’s opinions, not a signal from Congress.`;
   const a = index('2024-10-01'), pts = []; for (let k = a; k <= S.i; k += 2) pts.push([start + k * DAY, p[k]]);
@@ -334,10 +353,10 @@ fetch('https://raw.githubusercontent.com/techboidesign/bitcoin-cycle-tracker/con
 function renderPlan() {
   const { cur, sim, F, i } = S, w200 = S.price / Math.exp(F[i][1]), d200 = S.price / Math.exp(F[i][0]), again = sim.touch(cur.low), deep = sim.touch(cur.top * (1 + S.target));
   $('paths').innerHTML = [
-    ['The bottom is behind us', `${100 - Math.round(again * 100)}% chance that Bitcoin stays above ${usd0(cur.low)} for the next six months`, `That was its lowest daily close so far. If it holds, the past pattern points to the next record high around ${monthYear(S.next.date)}.`, `Bitcoin climbs back above its average price of the last 200 days (${usd(d200)}), and later above that of the last 200 weeks (${usd(w200)}).`, `A day ends below ${usd0(cur.low)}.`],
-    ['One more drop', `${pct(again)} chance that Bitcoin falls below ${usd0(cur.low)} in the next six months`, `It could then slide towards ${usd(cur.top * (1 + S.target))}, which would be in line with past drops. The chance of it going that low is ${pct(deep)}.`, 'It falls below that low while the dollar gets stronger and US stocks get weaker.', 'It climbs back above the old low and stays there for two weeks.'],
-    ['The pattern breaks', 'No honest number here, because four cycles are too few', 'Bitcoin does not recover on schedule. The bottom comes later than ever, or the next high is not a new record.', `Bitcoin is still below its 200-week average (${usd(w200)}) in ${monthYear(cur.topDate + 731 * DAY)}, two years after the high. In every earlier cycle it was back above by then.`, 'A week ends above that average.'],
-  ].map(x => `<div><h3>${x[0]}</h3><p><b>${x[1]}</b></p><p>${x[2]}</p><p><b>Signs it is happening:</b> ${x[3]}</p><p><b>Signs it is not:</b> ${x[4]}</p></div>`).join('');
+    ['The bottom is behind us', `${100 - Math.round(again * 100)}% chance it stays above ${usd0(cur.low)} for six months`, `That was its lowest daily close so far. If it holds, the past pattern points to the next record high around ${monthYear(S.next.date)}.`, `Bitcoin climbs back above its average price of the last 200 days (${usd(d200)}), and later above that of the last 200 weeks (${usd(w200)}).`, `A day ends below ${usd0(cur.low)}.`],
+    ['One more drop', `${pct(again)} chance it falls below ${usd0(cur.low)} within six months`, `It could then slide towards ${usd(cur.top * (1 + S.target))}, which would be in line with past drops. The chance of it going that low is ${pct(deep)}.`, 'It falls below that low while the dollar gets stronger and US stocks get weaker.', 'It climbs back above the old low and stays there for two weeks.'],
+    ['The pattern breaks', 'We can’t put a number on this one: four cycles are too few', 'Bitcoin does not recover on schedule. The bottom comes later than ever, or the next high is not a new record.', `Bitcoin is still below its 200-week average (${usd(w200)}) in ${monthYear(cur.topDate + 731 * DAY)}, two years after the high. In every earlier cycle it was back above by then.`, 'A week ends above that average.'],
+  ].map((x, k) => `<div><h3>${x[0]}</h3><p>${k < 2 ? `<mark>${x[1]}</mark>` : `<b>${x[1]}</b>`}</p><details class="deep" data-k="${k}"${isOpen('paths', k)}><summary>How to tell</summary><div><p>${x[2]}</p><p><b>Signs it is happening:</b> ${x[3]}</p><p><b>Signs it is not:</b> ${x[4]}</p></div></details></div>`).join('');
   renderBuy();
 }
 function renderBuy() {
@@ -347,7 +366,6 @@ function renderBuy() {
 }
 try { $('budget').value = localStorage.getItem('budget') || 1000; } catch { }
 $('budget').oninput = () => { try { localStorage.setItem('budget', $('budget').value); } catch { } renderBuy(); };
-const openDates = new Set(); // explanations stay open when the live data redraws the list
 function renderDates() {
   const blocks = live.chain?.height, next = nextHalving(), { cur, cycles } = S, at = t => p[Math.round((t - start) / DAY)];
   const past = m.HALVINGS.map(x => ({ y: x.slice(0, 4), t: m.utc(x) })).filter(x => at(x.t + 365 * DAY)).map(x => ({ ...x, before: at(x.t) / at(x.t - 365 * DAY) - 1, after: at(x.t + 365 * DAY) / at(x.t) - 1 }));
@@ -360,13 +378,13 @@ function renderDates() {
     [next, 'Next halving (estimate)', `The supply of new Bitcoin is cut in half.${blocks ? ` ${(1050000 - blocks).toLocaleString('en-US')} blocks to go.` : ''}`, [`New Bitcoin is paid to the miners who run the network. About every four years that payment halves. This time it drops from about 450 to about 225 new Bitcoin a day. If demand stays the same, less new supply can push the price up.`, ['A year after earlier halvings', `Bitcoin was ${list_('after')}.`], ['If the price is rising before it', `That is normal. In the year before earlier halvings it was ${list_('before')}.`], ['If the price is falling before it', `${past.every(x => x.before > 0) ? 'That would be a first, and' : 'That would be unusual, and'} a warning that the pattern may be breaking.`], ['Do not expect a jump on the day', `Everyone knows the date in advance. Past record highs came ${Math.min(...S.next.sinceHalving)} to ${Math.max(...S.next.sinceHalving)} days later.`]]],
     [S.next.date, 'Next record high, if the pattern repeats', `Three ways of counting point to ${S.next.dates.map(monthYear).join(', ')}.`, [`This is an estimate from past cycles, not a scheduled event. The pattern suggests ${usd(S.next.lo)} to ${usd(S.next.hi)}.`, ['If Bitcoin passes its old record', `The pattern has held again. Be careful, though: after the last three completed cycles peaked, it fell ${pct(Math.min(...done))} to ${pct(Math.max(...done))}.`], ['If it does not get there', `The old record of ${usd0(cur.top)} stays in place, and the four-year pattern has probably stopped working.`]]],
   ].sort((a, b) => a[0] - b[0]);
-  $('cal').innerHTML = list.map(([t, title, text, [intro, ...more]]) => { const id = 'd' + t, on = openDates.has(id); return `<li><b>${title.startsWith('Next') ? monthYear(t) : date(t)}</b><div><b>${title}</b> <button type="button" class="info" aria-label="What this means: ${title}" aria-expanded="${on}" aria-controls="${id}">i</button><br>${text}<div class="more" id="${id}"${on ? '' : ' hidden'}><p>${intro}</p>${more.map(x => `<p><b>${x[0]}:</b> ${x[1]}</p>`).join('')}</div></div></li>`; }).join('');
+  $('cal').innerHTML = list.map(([t, title, text, [intro, ...more]]) => { const k = title.replace(/\W/g, ''); return `<details class="deep" data-k="${k}"${isOpen('cal', k)}><summary><span><small>${title.startsWith('Next') ? monthYear(t) : date(t)}</small>${title}</span></summary><div><p><b>${text}</b></p><p>${intro}</p>${more.map(x => `<p><b>${x[0]}:</b> ${x[1]}</p>`).join('')}</div></details>`; }).join('');
 }
-$('cal').onclick = e => { const b = e.target.closest('.info'); if (!b) return; const id = b.getAttribute('aria-controls'), on = !openDates.has(id); openDates[on ? 'add' : 'delete'](id); b.setAttribute('aria-expanded', on); $(id).hidden = !on; };
 
 // ---------- method ----------
 {
   const names = { cycle: 'Halving pattern (used here)', drift: 'Trend of the last four years', flat: 'No change', factors: 'Five price signs combined' }, r = Object.fromEntries(BT.rows.map(x => [x.h, x]));
+  $('btSum').innerHTML = `<mark>As a rough guide, not a promise.</mark> Bitcoin has only been through four cycles, and any pattern can stop working. In tests, the forecast got the direction a year later right <b>${pct(r[365].models.cycle.hit)}</b> of the time. Just saying “up” every time got <b>${pct(r[365].up)}</b>. For the next month, nothing worked, so ignore short-term predictions.`;
   $('btSub').textContent = `Each method was replayed on ${r[365].n} to ${r[30].n} past dates since ${date(m.utc(BT.from), { month: 'long', year: 'numeric' })}, using only what was known on that day. For the next month, nothing did better than simply expecting a rise, so ignore short-term predictions.`;
   table('bt', ['How often it got the direction right', '30 days', '90 days', '180 days', '1 year', 'Typical miss after 1 year'], [...Object.keys(names).filter(k => k !== 'flat').map(k => ({ on: k === 'cycle', cells: [names[k], ...[30, 90, 180, 365].map(h => pct(r[h].models[k].hit)), '×' + Math.exp(r[365].models[k].mae).toFixed(1)] })), ['Always say “up”', ...[30, 90, 180, 365].map(h => pct(r[h].up)), '×' + Math.exp(r[365].models.flat.mae).toFixed(1)]]);
   $('how').innerHTML = ['The forecast takes Bitcoin’s average move over the same stretch after each earlier halving, then cuts it in half, because each cycle has moved less than the last.', 'The ranges start from how much the price has been swinging lately. They are then widened until they would have been right 8 times out of 10 in the past.', 'The chance of reaching a price comes from 3,000 simulated futures. They reshuffle the daily moves of the last four years around the forecast.', 'A sign only gets an arrow if the past clearly differs from normal: at least 8 percentage points, seen in five or more separate periods. For the economy, the link has to be stronger than luck would usually give.', 'A typical miss of ×1.5 means the real price was usually up to about one and a half times higher or lower than the forecast.', 'Highs and lows use the last price of each day (in UTC), so they differ a little from the most extreme moment of that day.'].map(x => `<li>${x}</li>`).join('');
@@ -375,7 +393,7 @@ function renderSources() {
   const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const ok = (o, k) => o?.[k] ? (live.on && o.asOf !== snap[o === live.markets ? 'markets' : o === live.chain ? 'chain' : 'mood'].asOf ? 'Live, ' : 'Snapshot, ') + when(o.asOf) : 'Not answering';
   table('src', ['Data', 'Source', 'State'], [
-    ['Bitcoin history', 'Coin Metrics, Bitstamp, Coinbase', date(start) + ' to ' + date(S.today)], ['Bitcoin price', 'Coinbase', live.price ? 'Live' : 'Snapshot, ' + when(snap.asOf)], ['S&amp;P 500, dollar, yields, gold', 'Yahoo Finance', ok(live.markets, 'spx')], ['S&amp;P 500 cycles', 'us-market-data', '1950 to ' + date(m.utc(H.stocks.to))], ['Monthly economy series', 'Fed, CBOE, EIA, Shiller', 'To December 2026'], ['What holders paid (MVRV)', 'Coin Metrics', ok(live.chain, 'mvrv')], ['Blocks, hash rate', 'mempool.space', ok(live.chain, 'height')], ['Fear and Greed', 'alternative.me', ok(live.mood, 'fng')], ['Funding rate, expected swings', 'Deribit', ok(live.mood, 'perp')], ['Stablecoins', 'DefiLlama', ok(live.mood, 'stables')], ['Congress purchases', 'CapitolExposed', 'Checked 25 Dec 2026'],
+    ['Bitcoin history', 'Coin Metrics, Bitstamp, Coinbase', date(start) + ' to ' + date(S.today)], ['Bitcoin price', 'Coinbase', live.price ? 'Live' : 'Snapshot, ' + when(snap.asOf)], ['S&amp;P 500, dollar, yields, gold', 'Yahoo Finance', ok(live.markets, 'spx')], ['S&amp;P 500 cycles', 'us-market-data', '1950 to ' + date(m.utc(H.stocks.to))], ['Monthly economy series', 'Fed, CBOE, EIA, Shiller', 'To December 2026'], ['What holders paid (MVRV)', 'Coin Metrics', ok(live.chain, 'mvrv')], ['Blocks, hash rate', 'mempool.space', ok(live.chain, 'height')], ['Fear and Greed', 'alternative.me', ok(live.mood, 'fng')], ['Funding rate, expected swings', 'Deribit', ok(live.mood, 'perp')], ['Stablecoins', 'DefiLlama', ok(live.mood, 'stables')], ['Congress trades', 'Official House and Senate reports', 'To ' + date(m.utc(X.through))],
   ], 2);
 }
 
@@ -400,14 +418,20 @@ function setTheme(c) {
   document.documentElement.dataset.color = c;
   for (const b of $('themes').children) b.setAttribute('aria-pressed', b.dataset.set === c);
 }
-const menu = open => { $('themes').classList.toggle('open', open); $('themeBtn').setAttribute('aria-expanded', open); };
+const menu = open => { $('opts').classList.toggle('open', open); $('optBtn').setAttribute('aria-expanded', open); };
 $('themes').onclick = e => { const c = e.target.closest('button')?.dataset.set; if (!c) return; setTheme(c); menu(false); try { localStorage.setItem('color', c); } catch { /* storage blocked: the choice lasts for this visit */ } };
-$('themeBtn').onclick = () => menu(!$('themes').classList.contains('open'));
-setTheme(document.documentElement.dataset.color || 'red');
+$('optBtn').onclick = () => menu(!$('opts').classList.contains('open'));
+setTheme(document.documentElement.dataset.color || 'yellow');
+// Simple keeps every drop-down closed, full details opens them all. Each one can still be opened or closed by itself.
+function setView(on) {
+  full = on; for (const d of document.querySelectorAll('main details')) d.open = on;
+  for (const b of document.querySelectorAll('.view button')) b.setAttribute('aria-pressed', (b.dataset.v === 'full') === on);
+}
+for (const el of document.querySelectorAll('.view')) el.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; setView(v === 'full'); try { localStorage.setItem('view', v); } catch { /* the choice lasts for this visit */ } };
 const info = open => { $('info').hidden = !open; $('infoBtn').setAttribute('aria-expanded', open); };
 $('infoBtn').onclick = () => info($('info').hidden);
 document.addEventListener('click', e => { if (!e.target.closest('#info, #infoBtn')) info(false); if (!e.target.closest('.pick')) menu(false); });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('info').hidden) { info(false); $('infoBtn').focus(); } if ($('themes').classList.contains('open')) { menu(false); $('themeBtn').focus(); } });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('info').hidden) { info(false); $('infoBtn').focus(); } if ($('opts').classList.contains('open')) { menu(false); $('optBtn').focus(); } });
 // The top bar shows the price once the big one has scrolled away, and the menu marks the section on screen.
 const links = [...document.querySelectorAll('#nav a')], bar = document.querySelector('header');
 let here;
@@ -415,11 +439,25 @@ function onScroll() {
   const edge = bar.offsetHeight, below = id => $(id).getBoundingClientRect().bottom > edge;
   document.body.classList.toggle('past', !below('price'));
   $('toTop').hidden = below('main');
-  const now = links.filter(a => $(a.hash.slice(1)).getBoundingClientRect().top <= edge + 80).at(-1) || links[0];
+  const now = links.filter(a => a.offsetParent).filter(a => $(a.hash.slice(1)).getBoundingClientRect().top <= edge + 80).at(-1) || links[0];
   if (now === here) return;
   here?.removeAttribute('aria-current'); (here = now).setAttribute('aria-current', 'true');
   $('nav').scrollLeft = now.offsetLeft - ($('nav').clientWidth - now.offsetWidth) / 2;
 }
+// On phones the page works like an app: the bottom menu shows one screen at a time (the style sheet hides the others).
+const phone = matchMedia('(max-width:760px)');
+function goTo(id) {
+  const s = $(id)?.closest('section[data-tab]'); if (!s) return;
+  document.body.dataset.tab = s.dataset.tab;
+  for (const a of $('tabs').children) a.dataset.tab === s.dataset.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  if (phone.matches) document.querySelector(`section[data-tab=${s.dataset.tab}]`) === s ? scrollTo(0, 0) : s.scrollIntoView();
+  onScroll();
+}
+document.addEventListener('click', e => {
+  const id = e.target.closest('a[href^="#"]')?.hash.slice(1); if (!id || !phone.matches) return;
+  e.preventDefault(); menu(false); if (location.hash !== '#' + id) history.pushState(null, '', '#' + id); goTo(id);
+});
+addEventListener('popstate', () => goTo(location.hash.slice(1) || 'now'));
 addEventListener('scroll', onScroll, { passive: true });
 $('toTop').onclick = () => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('infoBtn').focus({ preventScroll: true }); };
 // Join the last words of longer texts so that no line ends up holding a single word.
@@ -432,7 +470,7 @@ function tidy() {
 }
 new MutationObserver(tidy).observe(document.querySelector('main'), { childList: true, subtree: true });
 
-compute(); renderTrades(); renderSources(); setStatus(); tidy(); onScroll();
+compute(); renderTrades(); renderSources(); setStatus(); setView(full); tidy(); goTo(location.hash.slice(1) || 'now'); onScroll();
 try {
   if (!(await api('status')).ok) throw 0;
   live.on = true; setStatus();

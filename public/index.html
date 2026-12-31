@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#ffcf1a">
 <title>Bitcoin cycle tracker</title>
-<meta name="claude:search" content="A Bitcoin market dashboard with price history, halving cycles, falls from each record high, a one-year forecast range, a table of what is pushing the price, S&amp;P 500 cycles, trades by members of Congress, and calculators for a purchase today and a buying ladder. Five color themes: red, dark blue, black, gray and yellow.">
+<meta name="claude:search" content="A Bitcoin market dashboard with price history, halving cycles, falls from each record high, a one-year forecast range, a table of what is pushing the price, S&amp;P 500 cycles, trades by members of Congress, and calculators for a purchase today and a buying ladder. Five color themes: yellow, red, dark blue, black and gray.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
-<script>try{document.documentElement.dataset.color=localStorage.getItem("color")||"red"}catch{}</script></head><body>
-<header><div class="w top"><div class="brand"><b>Bitcoin cycle tracker</b><small>Project by <a href="https://techboi.design">Techboi.design</a></small></div><div class="tools"><b id="mini"></b><span id="status" role="status">Loading</span><div class="pick"><button type="button" id="themeBtn" aria-label="Change color theme" aria-expanded="false" aria-controls="themes"></button><div class="themes" id="themes" role="group" aria-label="Color theme"><button type="button" data-set="red" aria-label="Red theme" title="Red" aria-pressed="false"><span>Red</span></button><button type="button" data-set="blue" aria-label="Dark blue theme" title="Dark blue" aria-pressed="false"><span>Dark blue</span></button><button type="button" data-set="black" aria-label="Black theme" title="Black" aria-pressed="false"><span>Black</span></button><button type="button" data-set="gray" aria-label="Gray theme" title="Gray" aria-pressed="false"><span>Gray</span></button><button type="button" data-set="yellow" aria-label="Yellow theme" title="Yellow" aria-pressed="false"><span>Yellow</span></button></div></div></div></div>
-<nav aria-label="Sections"><div class="w scroll" id="nav"><a href="#now">Now</a><a href="#zones">Zones</a><a href="#cycle">Cycle</a><a href="#forecast">Forecast</a><a href="#drivers">Drivers</a><a href="#congress">Congress</a><a href="#stocks">S&amp;P 500</a><a href="#plan">Plan</a><a href="#dates">Dates</a><a href="#method">Method</a></div></nav></header>
+<script>try{document.documentElement.dataset.color=localStorage.getItem("color")||"yellow"}catch{}</script></head><body data-tab="now">
+<header><div class="w top"><div class="brand"><b>Bitcoin cycle tracker</b><small>Project by <a href="https://techboi.design">Techboi.design</a></small></div><div class="tools"><b id="mini"></b><span id="status" role="status">Loading</span><div class="pick"><button type="button" id="optBtn" aria-label="Options" aria-expanded="false" aria-controls="opts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></svg></button><div class="opts" id="opts"><p>How much to show</p><div class="seg view" role="group" aria-label="How much to show"><button type="button" data-v="simple" aria-pressed="true">Simple</button><button type="button" data-v="full" aria-pressed="false">Full details</button></div><p>Color</p><div class="themes" id="themes" role="group" aria-label="Color theme"><button type="button" data-set="yellow" aria-label="Yellow theme" title="Yellow" aria-pressed="false"><span>Yellow</span></button><button type="button" data-set="red" aria-label="Red theme" title="Red" aria-pressed="false"><span>Red</span></button><button type="button" data-set="blue" aria-label="Dark blue theme" title="Dark blue" aria-pressed="false"><span>Dark blue</span></button><button type="button" data-set="black" aria-label="Black theme" title="Black" aria-pressed="false"><span>Black</span></button><button type="button" data-set="gray" aria-label="Gray theme" title="Gray" aria-pressed="false"><span>Gray</span></button></div><a href="#method">How far can you trust this?</a></div></div></div></div>
+<nav aria-label="Sections"><div class="w scroll" id="nav"><a href="#now" data-tab="now">Now</a><a href="#zones" data-tab="signals">Zones</a><a href="#cycle" data-tab="outlook">Cycle</a><a href="#forecast" data-tab="outlook">Forecast</a><a href="#drivers" data-tab="signals">Signs</a><a href="#congress" data-tab="markets">Congress</a><a href="#stocks" data-tab="markets">S&amp;P 500</a><a href="#plan" data-tab="outlook">Plan</a><a href="#dates" data-tab="dates">Dates</a><a href="#method" data-tab="dates">Trust</a></div></nav></header>
 <main>
-<section class="w hero" id="now">
-  <p class="legal"><b>Not financial advice.</b> This is a personal research project, and its forecasts can be wrong.</p>
+<section class="w hero" id="now" data-tab="now">
+  <div class="intro"><p class="legal"><b>Not financial advice.</b> Forecasts can be wrong.</p><div class="seg view" role="group" aria-label="How much to show"><button type="button" data-v="simple" aria-pressed="true">Simple</button><button type="button" data-v="full" aria-pressed="false">Full details</button></div></div>
   <div class="lead">
     <div><span class="price" id="price"></span><span id="change"></span></div>
     <div class="say"><h1><span id="finding">Reading the market</span> <button type="button" class="info" id="infoBtn" aria-label="How this compares with past lows" aria-expanded="false" aria-controls="info">i</button></h1><p id="story"></p><div class="bubble" id="info" hidden></div></div>
@@ -17,60 +18,120 @@
   <div class="zone" id="zone">
     <div class="zhead"><div><p class="zname" id="zName"></p><p id="zSay"></p></div>
     <div class="meter" id="zMeter" role="img"><i id="zMark"></i><span class="r">Red<small>sell</small></span><span class="y">Yellow<small>wait</small></span><span class="g">Green<small>buy</small></span></div></div>
+    <details class="deep"><summary>How the score works</summary><div>
     <div class="zparts" id="zParts"></div>
-    <p class="note"><b>Not financial advice.</b> <span id="zNote"></span> <a href="#zones">See how the zones did in the past</a></p>
+    <p class="note" id="zNote"></p>
     <p class="note" id="zAge"></p>
+  </div></details>
   </div>
   <div class="calc" id="calc">
     <div class="ask"><label for="qty">If I buy</label><input id="qty" type="number" min="0" step="any" value="1" inputmode="decimal"><select id="unit" aria-label="Unit"><option value="btc">Bitcoin</option><option value="usd">Dollars</option></select><span id="calcDay"></span></div>
     <p class="ans" id="ans" aria-live="polite"></p><p id="ansSub"></p>
+    <details class="deep"><summary>Good, bad and in between</summary><div>
     <div id="cases"></div><p class="fine" id="calcNote"></p>
-  </div>
-  <div class="panel">
-    <div class="ctl"><div class="seg" id="range" role="group" aria-label="Range"></div><label class="chk"><input type="checkbox" id="trend"> Long-run growth path</label></div>
-    <svg id="main" class="big" role="img" aria-label="Bitcoin price with a one-year forecast range"></svg>
-    <p class="note" id="mainNote"></p>
+  </div></details>
   </div>
   <dl class="kpis" id="kpis"></dl>
+  <div class="panel">
+    <div class="ctl"><div class="seg" id="range" role="group" aria-label="Range"></div></div>
+    <svg id="main" class="big" role="img" aria-label="Bitcoin price with a one-year forecast range"></svg>
+    <p class="note" id="mainSay"></p>
+    <details class="deep"><summary>How to read this chart</summary><div>
+    <label class="chk"><input type="checkbox" id="trend"> Show the long-run growth path</label>
+    <p class="note" id="mainNote"></p>
+  </div></details>
+  </div>
 </section>
-<section class="band" id="zones"><div class="w"><h2>Would the zones have worked?</h2><p class="sub" id="zSub"></p>
-  <div class="scroll"><table id="zRec"></table></div>
+<section class="band" id="zones" data-tab="signals"><div class="w"><h2>Would the zones have worked?</h2><p class="sub" id="zSum"></p>
+  <h3>How often Bitcoin was higher a year later</h3><div id="zBars"></div>
+  <details class="deep"><summary>Full test results</summary><div>
+  <p class="sub" id="zSub"></p><div class="scroll"><table id="zRec"></table></div>
   <h3>Bitcoin’s price and the zone it was in</h3><div class="key" id="zKey"><span><i class="g"></i>Green</span><span><i class="y"></i>Yellow</span><span><i class="r"></i>Red</span></div><svg id="zChart" class="mid" role="img" aria-label="Bitcoin price since 2016, shaded by the zone it was in"></svg>
-  <h3>Before you trade on this</h3><ul class="plain" id="zLimits"></ul></div>
+  </div></details>
+  <details class="deep"><summary>Before you trade on this</summary><div>
+  <ul class="plain" id="zLimits"></ul>
+  </div></details></div>
 </section>
-<section class="w" id="cycle"><h2 id="cycleTitle"></h2><p class="sub" id="cycleSub"></p>
+<section class="w" id="cycle" data-tab="outlook"><h2 id="cycleTitle"></h2><p class="sub" id="cycleSub"></p>
+  <div id="drops"></div>
+  <details class="deep"><summary>Compare the drops day by day</summary><div>
+  <p class="sub">Each line starts on the day of a record high, so you can compare this cycle with the earlier ones.</p>
   <div class="panel"><div class="key" id="ddKey"></div><svg id="dd" class="mid" role="img" aria-label="Fall from each record high by days since the high"></svg></div>
-  <h3>Every cycle in numbers</h3><div class="scroll"><table id="cycles"></table></div><p class="note">Prices are the last of each day. The 2025 row updates if Bitcoin goes lower.</p>
-  <h3>The 80%, 73%, 65% rule, checked</h3><div id="yours"></div>
+  </div></details>
+  <details class="deep"><summary>Every cycle in numbers</summary><div>
+  <div class="scroll"><table id="cycles"></table></div><p class="note">Prices are the last of each day. The 2025 row updates if Bitcoin goes lower.</p>
+  </div></details>
+  <details class="deep"><summary>The 80%, 73%, 65% rule, checked</summary><div>
+  <div id="yours"></div>
+  </div></details>
 </section>
-<section class="band" id="forecast"><div class="w"><h2 id="fcTitle"></h2><p class="sub" id="fcSub"></p>
-  <div class="scroll"><table id="fc"></table></div>
-  <div class="two"><div><h3>How low could it still go?</h3><div id="ladder"></div></div><div><h3>When the next record high could come</h3><div id="peak"></div></div></div></div>
+<section class="band" id="forecast" data-tab="outlook"><div class="w"><h2 id="fcTitle"></h2><p class="sub" id="fcSum"></p>
+  <div class="strip" id="fcStrip"></div>
+  <details class="deep"><summary>Forecast by date, and how good it is</summary><div>
+  <p class="sub" id="fcSub"></p><div class="scroll"><table id="fc"></table></div>
+  </div></details>
+  <details class="deep"><summary>How low could it still go?</summary><div>
+  <div id="ladder"></div>
+  </div></details>
+  <details class="deep"><summary>When the next record high could come</summary><div>
+  <div id="peak"></div>
+  </div></details></div>
 </section>
-<section class="w" id="drivers"><h2 id="drTitle"></h2><p class="sub">Each arrow is based on what Bitcoin did after similar moments in the past, not on opinion. Neutral means the past gives no clear answer.</p>
-  <div class="strip" id="strip"></div><div class="scroll"><table id="dr"></table></div><p class="note" id="drNote"></p>
+<section class="w" id="drivers" data-tab="signals"><h2 id="drTitle"></h2><p class="sub">We check what Bitcoin did in the past when things looked like today. <mark>Most signs tell us nothing useful.</mark> These are the ones that lean one way.</p>
+  <div class="two" id="drSum"></div>
+  <h3>Markets right now</h3><div class="strip" id="strip"></div>
+  <details class="deep"><summary>More market prices</summary><div>
+  <div class="strip" id="strip2"></div>
+  </div></details>
+  <details class="deep"><summary>All the signs, explained</summary><div>
+  <p class="sub">Each arrow is based on what Bitcoin did after similar moments in the past, not on opinion. Neutral means the past gives no clear answer.</p><div class="scroll"><table id="dr"></table></div><p class="note" id="drNote"></p>
+  </div></details>
 </section>
-<section class="w" id="congress"><h2 id="wiTitle"></h2><p class="sub">Members of the US Congress must report what they and their close family buy and sell. Here is how their Bitcoin trades have turned out, and who is good at picking shares.</p>
+<section class="w" id="congress" data-tab="markets"><h2 id="wiTitle"></h2><p class="sub" id="cgSum"></p>
+  <details class="deep"><summary>Who is buying and selling Bitcoin</summary><div>
   <div class="strip" id="cgStrip"></div><p class="sub" id="cgText"></p><div class="panel"><div class="key" id="cgKey"></div><svg id="cg" class="mid" role="img" aria-label="Bitcoin price with each reported purchase and sale by a member of Congress"></svg></div>
-  <h3>Who is buying and selling Bitcoin</h3><div class="scroll"><table id="cgWho"></table></div>
+  <div class="scroll"><table id="cgWho"></table></div>
+  </div></details>
+  <details class="deep"><summary>Who is best at picking shares</summary><div>
   <h3 id="pkTitle"></h3><p class="sub" id="pkSub"></p><div class="scroll"><table id="pk"></table></div><p class="note" id="pkNote"></p>
-  <h3>Latest trades</h3><div class="ctl"><div class="seg" id="ltTabs" role="group" aria-label="Whose trades to show"></div></div><div class="scroll"><table id="lt"></table></div><p class="note" id="cgNote"></p>
+  </div></details>
+  <details class="deep"><summary>Latest trades</summary><div>
+  <div class="ctl"><div class="seg" id="ltTabs" role="group" aria-label="Whose trades to show"></div></div><div class="scroll"><table id="lt"></table></div><p class="note" id="cgNote"></p>
+  </div></details>
 </section>
-<section class="band" id="stocks"><div class="w"><h2 id="stTitle"></h2><p class="sub" id="stSub"></p>
+<section class="band" id="stocks" data-tab="markets"><div class="w"><h2 id="stTitle"></h2><p class="sub" id="stSub"></p>
+  <details class="deep"><summary>Stocks and Bitcoin through the US election cycle</summary><div>
   <div class="two"><div><h3>Stocks (S&amp;P 500) in each year of the US election cycle</h3><div id="pres"></div><h3 id="presQh"></h3><div id="presQ"></div></div><div><h3>Bitcoin in the same years</h3><div id="presBtc"></div></div></div>
+  </div></details>
+  <details class="deep"><summary>Good and bad months</summary><div>
   <div class="two"><div><h3>S&amp;P 500 average month</h3><svg id="seasS" class="small" role="img" aria-label="Average S&P 500 return by month"></svg></div><div><h3>Bitcoin typical month</h3><svg id="seasB" class="small" role="img" aria-label="Median Bitcoin return by month"></svg></div></div>
-  <h3>How closely Bitcoin follows the S&amp;P 500</h3><div class="panel"><svg id="corr" class="small" role="img" aria-label="How closely Bitcoin and the S&amp;P 500 move together over time"></svg></div><p class="note">Each point covers 12 months. 1 means they move in step, 0 means there is no link, and −1 means they move in opposite directions.</p>
-  <details><summary>Big S&amp;P 500 drops (bear markets) since 1950</summary><div class="scroll"><table id="bears"></table></div></details></div>
+  </div></details>
+  <details class="deep"><summary>How closely Bitcoin follows the S&amp;P 500</summary><div>
+  <div class="panel"><svg id="corr" class="small" role="img" aria-label="How closely Bitcoin and the S&amp;P 500 move together over time"></svg></div><p class="note">Each point covers 12 months. 1 means they move in step, 0 means there is no link, and −1 means they move in opposite directions.</p>
+  </div></details>
+  <details class="deep"><summary>Big S&amp;P 500 drops (bear markets) since 1950</summary><div>
+  <div class="scroll"><table id="bears"></table></div>
+  </div></details></div>
 </section>
-<section class="w" id="plan"><h2>Three ways this could go, and how to tell</h2><div class="three" id="paths"></div>
-  <h3>Buying in steps</h3><p class="sub">Instead of buying all at once, some people split the money and buy more if the price drops. The last column shows how likely Bitcoin is to reach each price in the next six months.</p>
+<section class="w" id="plan" data-tab="outlook"><h2>Three ways this could go</h2><div class="three" id="paths"></div>
+  <details class="deep"><summary>Buying in steps: a small calculator</summary><div>
+  <p class="sub">Instead of buying all at once, some people split the money and buy more if the price drops. The last column shows how likely Bitcoin is to reach each price in the next six months.</p>
   <label class="field">Amount to split (USD) <input id="budget" type="number" min="0" step="100" value="1000" inputmode="decimal"></label>
   <div class="scroll"><table id="buy"></table></div>
+  </div></details>
 </section>
-<section class="band" id="dates"><div class="w"><h2>Dates to watch</h2><p class="sub">Tap the info sign for what each date means, and what it could mean if the price goes up or down.</p><ol id="cal"></ol></div></section>
-<section class="w" id="method"><h2>How far can you trust this?</h2><p class="sub" id="btSub"></p><div class="scroll"><table id="bt"></table></div>
-  <div class="two"><div><h3>How it works</h3><ul id="how"></ul></div><div><h3>Data freshness</h3><div class="scroll"><table id="src"></table></div></div></div>
-  <p class="note">This is a research tool, not financial advice. Four cycles is a very small sample, and any of these patterns can stop working.</p>
+<section class="band" id="dates" data-tab="dates"><div class="w"><h2>Dates to watch</h2><p class="sub">Tap a date to see what it could mean for the price.</p><div id="cal"></div></div></section>
+<section class="w" id="method" data-tab="dates"><h2>How far can you trust this?</h2><p class="sub" id="btSum"></p>
+  <details class="deep"><summary>How the forecast did in tests</summary><div>
+  <p class="sub" id="btSub"></p><div class="scroll"><table id="bt"></table></div>
+  </div></details>
+  <details class="deep"><summary>How it works</summary><div>
+  <ul class="plain" id="how"></ul>
+  </div></details>
+  <details class="deep"><summary>Where the data comes from</summary><div>
+  <div class="scroll"><table id="src"></table></div>
+  </div></details>
+  <p class="note">This is a personal research project, not financial advice.</p>
 </section>
-</main><div id="tip" hidden></div><button type="button" id="toTop" hidden>↑ Back to top</button>
+</main><nav class="tabs" id="tabs" aria-label="Main menu"><a href="#now" data-tab="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Now</a><a href="#zones" data-tab="signals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0M12 17l4-5"/></svg>Signals</a><a href="#cycle" data-tab="outlook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8M15 6h5v5"/></svg>Outlook</a><a href="#congress" data-tab="markets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-7M12 20V4M18 20V9"/></svg>Markets</a><a href="#dates" data-tab="dates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M8 3v4M16 3v4"/></svg>Dates</a></nav><div id="tip" hidden></div><button type="button" id="toTop" hidden>↑ Back to top</button>
 <script type="module" src="app.js"></script></body></html>
